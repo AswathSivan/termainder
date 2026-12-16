@@ -33,6 +33,45 @@ doctor() {
   return "$failed"
 }
 
+usage_notify() {
+  echo "usage: termainder notify [--event done|fail|attention] [--title TITLE] [--always] [--] MESSAGE..." >&2
+  exit 2
+}
+
+# notify: tell the user something finished or needs them. For any script, tool
+# or agent. No duration threshold: the caller decides when it is worth it.
+notify_cmd() {
+  local event="done" title="" always=0 default_title message focused
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --event) [[ $# -ge 2 ]] || usage_notify; event="$2"; shift 2 ;;
+      --title) [[ $# -ge 2 ]] || usage_notify; title="$2"; shift 2 ;;
+      --always) always=1; shift ;;
+      --) shift; break ;;
+      -*) usage_notify ;;
+      *) break ;;
+    esac
+  done
+  message="$*"
+  [[ -n "${message//[[:space:]]/}" ]] || usage_notify
+  case "$event" in
+    done) default_title="✅ Finished" ;;
+    fail) default_title="❌ Failed" ;;
+    attention) default_title="🔔 Needs you" ;;
+    *) usage_notify ;;
+  esac
+  # shellcheck source=lib/decision.zsh
+  source "$root/lib/decision.zsh"
+  # shellcheck source=lib/focus.zsh
+  source "$root/lib/focus.zsh"
+  # shellcheck source=lib/notify.zsh
+  source "$root/lib/notify.zsh"
+  focused=0
+  [[ "$always" == 1 ]] || focused="$(focus_flag "$(process_tty "$$" || true)")"
+  TERMAINDER_THRESHOLD=0 should_notify 0 0 notify "$focused" || exit 0
+  send_notification "${title:-$default_title}" "$(truncate_text "$message")" "$(sound_for "$event")"
+}
+
 case "${1:-}" in
   --version)
     echo "termainder ${VERSION}"
@@ -44,6 +83,10 @@ case "${1:-}" in
     ;;
   doctor)
     doctor
+    ;;
+  notify)
+    shift
+    notify_cmd "$@"
     ;;
   *)
     echo "termainder: unknown command '${1:-}'" >&2

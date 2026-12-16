@@ -11,7 +11,7 @@ termainder notifies you when a terminal command or a Claude Code response finish
 ## Components
 
 ```
-bin/termainder                CLI entry: test, doctor, --version
+bin/termainder                CLI entry: test, doctor, notify, --version
 lib/decision.zsh              PURE: should we notify?
 lib/focus.zsh                 frontmost app / tty detection, one adapter per terminal
 lib/notify.zsh                osascript and terminal-notifier backends
@@ -26,14 +26,18 @@ integrations/claude-code/     Stop / Notification hook script and settings snipp
 3. `decision` combines duration, exit status, command, and focus state and returns notify or skip.
 4. If notify, `notify` sends the notification through the configured backend.
 
-The Claude Code hook enters at step 3 with the event data read from stdin.
+The Claude Code hook and `termainder notify` enter at step 3: the hook with event data read from stdin, `notify` with the message on its command line. Both find their terminal with `process_tty`.
 
 ## Focus detection
 
-- **App level:** is the frontmost app a terminal? Works for any terminal. Code editors with an integrated terminal (VS Code, Cursor, Zed) count too, but only at app level: you are treated as present whenever the editor is frontmost, even if you are in another file.
-- **Tab level:** Terminal.app and iTerm2 expose the selected tab's tty via AppleScript. If it differs from the tty of the finished shell, you are in another tab, so notify.
+The rule is **never hide a notification when unsure**. A notification is only suppressed when termainder can prove the shell that ran the command is the tab or pane in front.
 
-Each terminal adapter implements the same interface, so adding one is a single file.
+- **Terminal.app and iTerm2:** the app is asked (AppleScript) for the tty of its selected tab or current session, and that is compared with the tty of the finished shell. Another window or tab of the same app means notify.
+- **Every other terminal and editor terminal (VS Code, Cursor, Zed, Ghostty, Warp, kitty, Alacritty, WezTerm, Hyper):** these do not tell outside programs which window or pane is focused, so the answer is always "not focused" and termainder notifies.
+- **Opt-in app level:** `TERMAINDER_FOCUS=app` treats any frontmost terminal app as focused, for people who use one pane at a time.
+- **Finding the tty:** the zsh plugin has `$TTY`. The Claude Code hook and `termainder notify` have no terminal of their own, so `process_tty` walks up the process chain to the first ancestor that has one.
+
+Adding exact support for another terminal means one more case in `_selected_tty`. A terminal with a scripting API (WezTerm, kitty) can report its focused pane; VS Code would need a small extension.
 
 ## Testing
 

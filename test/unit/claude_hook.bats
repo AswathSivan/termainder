@@ -4,7 +4,7 @@ setup() {
   export TERMAINDER_SOUND_DIR="$BATS_TEST_TMPDIR/sounds"  # never read the real ~/Library/Sounds
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOOK="$ROOT/integrations/claude-code/termainder-hook"
-  unset TERMAINDER_THRESHOLD TERMAINDER_IGNORE TERMAINDER_ALWAYS TERMAINDER_SOUND TERMAINDER_SOUND_DONE TERMAINDER_SOUND_FAIL TERMAINDER_SOUND_ATTENTION TERMAINDER_BACKEND
+  unset TERMAINDER_FOCUS TERMAINDER_THRESHOLD TERMAINDER_IGNORE TERMAINDER_ALWAYS TERMAINDER_SOUND TERMAINDER_SOUND_DONE TERMAINDER_SOUND_FAIL TERMAINDER_SOUND_ATTENTION TERMAINDER_BACKEND
   export TMPDIR="$BATS_TEST_TMPDIR/tmp"
   mkdir -p "$TMPDIR"
 
@@ -57,10 +57,18 @@ start_file() { echo "$TMPDIR/termainder-$1"; }
   [ ! -e "$CALLS" ]
 }
 
-@test "Stop while the terminal is focused does not notify" {
+@test "Stop while you are in Claude's own tab does not notify" {
+  tab_stubs
   echo $(( $(date +%s) - 20 )) > "$(start_file s1)"
-  STUB_BUNDLE=com.mitchellh.ghostty run hook '{"hook_event_name":"Stop","session_id":"s1","cwd":"/x/p"}'
-  [ ! -e "$CALLS" ]
+  STUB_BUNDLE=com.apple.Terminal STUB_TTY=/dev/ttys001 run hook '{"hook_event_name":"Stop","session_id":"s1","cwd":"/x/p"}'
+  [ -z "$(grep 'Claude Code' "$CALLS" || true)" ]
+}
+
+@test "Stop notifies when another window of the same terminal is in front" {
+  tab_stubs
+  echo $(( $(date +%s) - 20 )) > "$(start_file s1)"
+  STUB_BUNDLE=com.apple.Terminal STUB_TTY=/dev/ttys009 run hook '{"hook_event_name":"Stop","session_id":"s1","cwd":"/x/p"}'
+  grep -qx '✅ Claude Code finished' "$CALLS"
 }
 
 @test "Notification notifies immediately, ignoring the duration threshold" {
@@ -69,9 +77,35 @@ start_file() { echo "$TMPDIR/termainder-$1"; }
   grep -qx 'Claude needs your permission to use Bash' "$CALLS"
 }
 
-@test "Notification while focused does not notify" {
+@test "Notification in a terminal that cannot report its window still notifies" {
   STUB_BUNDLE=com.mitchellh.ghostty run hook '{"hook_event_name":"Notification","session_id":"s1","message":"m"}'
+  grep -qx '🔔 Claude Code needs you' "$CALLS"
+}
+
+@test "TERMAINDER_FOCUS=app: Notification stays quiet while the terminal app is in front" {
+  STUB_BUNDLE=com.mitchellh.ghostty TERMAINDER_FOCUS=app run hook '{"hook_event_name":"Notification","session_id":"s1","message":"m"}'
   [ ! -e "$CALLS" ]
+}
+
+@test "the hook finds its terminal further up the process chain" {
+  cat > "$STUBS/ps" <<'STUB'
+#!/bin/sh
+# Any starting pid has no tty; its parent (90) is on ttys001.
+field=$2; pid=$4
+case "$pid" in
+  90) [ "$field" = tty= ] && echo ttys001 || echo 1 ;;
+  *)  [ "$field" = tty= ] && echo '??' || echo 90 ;;
+esac
+STUB
+  cat > "$STUBS/osascript" <<STUB
+#!/bin/sh
+printf '%s\n' "\$@" >> "$CALLS"
+case "\$*" in *"selected tab"*) echo "\$STUB_TTY" ;; esac
+STUB
+  STUB_BUNDLE=com.apple.Terminal STUB_TTY=/dev/ttys001 run hook '{"hook_event_name":"Notification","session_id":"s1","message":"m"}'
+  [ -z "$(grep 'needs you' "$CALLS" || true)" ]
+  STUB_BUNDLE=com.apple.Terminal STUB_TTY=/dev/ttys002 run hook '{"hook_event_name":"Notification","session_id":"s1","message":"m"}'
+  grep -q 'needs you' "$CALLS"
 }
 
 @test "a hostile Notification message is passed as an argument, never in the script" {

@@ -5,7 +5,7 @@ setup() {
   export TERMAINDER_SOUND_DIR="$BATS_TEST_TMPDIR/sounds"  # never read the real ~/Library/Sounds
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   PLUGIN="$ROOT/plugin/termainder.plugin.zsh"
-  unset TERMAINDER_SHOW_COMMAND TERMAINDER_THRESHOLD TERMAINDER_IGNORE TERMAINDER_ALWAYS TERMAINDER_SOUND TERMAINDER_SOUND_DONE TERMAINDER_SOUND_FAIL TERMAINDER_SOUND_ATTENTION TERMAINDER_BACKEND
+  unset TERMAINDER_FOCUS TERMAINDER_SHOW_COMMAND TERMAINDER_THRESHOLD TERMAINDER_IGNORE TERMAINDER_ALWAYS TERMAINDER_SOUND TERMAINDER_SOUND_DONE TERMAINDER_SOUND_FAIL TERMAINDER_SOUND_ATTENTION TERMAINDER_BACKEND
 
   STUBS="$BATS_TEST_TMPDIR/stubs"
   CALLS="$BATS_TEST_TMPDIR/calls"
@@ -71,9 +71,14 @@ run_hooks() {
   [ ! -e "$CALLS" ]
 }
 
-@test "does not notify while the terminal is focused" {
-  STUB_BUNDLE=com.mitchellh.ghostty TERMAINDER_THRESHOLD=0 run_hooks 0 "make build"
+@test "TERMAINDER_FOCUS=app: does not notify while the terminal app is in front" {
+  STUB_BUNDLE=com.mitchellh.ghostty TERMAINDER_FOCUS=app TERMAINDER_THRESHOLD=0 run_hooks 0 "make build"
   [ ! -e "$CALLS" ]
+}
+
+@test "notifies in a terminal that cannot report its window, even with its app in front" {
+  STUB_BUNDLE=com.mitchellh.ghostty TERMAINDER_THRESHOLD=0 run_hooks 0 "make build"
+  [ -e "$CALLS" ]
 }
 
 @test "notifies while focused when TERMAINDER_ALWAYS=1" {

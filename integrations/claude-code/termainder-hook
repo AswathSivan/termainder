@@ -23,10 +23,8 @@ session="$(field session_id)" || exit 0
 [[ "$session" =~ ^[A-Za-z0-9_-]+$ ]] || exit 0
 start_file="${TMPDIR:-/tmp}/termainder-$session"
 
-# The hook runs without a controlling terminal of its own; claude's tty is its parent's.
-tty_name="$(ps -o tty= -p "$PPID" 2>/dev/null | tr -d ' ')"
-tty=""
-[[ -n "$tty_name" && "$tty_name" != "??" ]] && tty="/dev/$tty_name"
+# The hook has no terminal of its own; find the one claude was started from.
+tty="$(process_tty "$PPID" || true)"
 
 case "$event" in
   UserPromptSubmit)

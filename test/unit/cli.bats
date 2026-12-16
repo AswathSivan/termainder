@@ -5,7 +5,7 @@ setup() {
   export TERMAINDER_SOUND_DIR="$BATS_TEST_TMPDIR/sounds"  # never read the real ~/Library/Sounds
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   TERMAINDER="$ROOT/bin/termainder"
-  unset TERMAINDER_BACKEND TERMAINDER_SOUND TERMAINDER_SOUND_DONE TERMAINDER_SOUND_FAIL TERMAINDER_SOUND_ATTENTION
+  unset TERMAINDER_ALWAYS TERMAINDER_FOCUS TERMAINDER_BACKEND TERMAINDER_SOUND TERMAINDER_SOUND_DONE TERMAINDER_SOUND_FAIL TERMAINDER_SOUND_ATTENTION
 
   STUBS="$BATS_TEST_TMPDIR/stubs"
   CALLS="$BATS_TEST_TMPDIR/calls"
@@ -90,4 +90,138 @@ setup() {
   run "$TERMAINDER" doctor
   [[ "$output" == *"Script Editor"* ]]
   [[ "$output" == *"Persistent"* ]]
+}
+
+# --- termainder notify: for any script, tool or agent ----------------------
+
+# Terminal.app is in front and its selected tab reports $STUB_TTY; we run on ttys001.
+focused_stubs() {
+  printf '#!/bin/sh\necho ttys001\n' > "$STUBS/ps"
+  cat > "$STUBS/lsappinfo" <<'STUB'
+#!/bin/sh
+case "$1" in
+  front) echo "ASN:0x0-0x1:" ;;
+  info) echo "\"CFBundleIdentifier\"=\"com.apple.Terminal\"" ;;
+esac
+STUB
+  cat > "$STUBS/osascript" <<STUB
+#!/bin/sh
+printf '%s\\n' "\$@" >> "$CALLS"
+case "\$*" in *"selected tab"*) echo "\$STUB_TTY" ;; esac
+STUB
+  chmod +x "$STUBS"/*
+}
+
+@test "notify sends a Finished banner with the message and the done sound" {
+  run "$TERMAINDER" notify "build finished"
+  [ "$status" -eq 0 ]
+  grep -qx '✅ Finished' "$CALLS"
+  grep -qx 'build finished' "$CALLS"
+  grep -qx 'Glass' "$CALLS"
+}
+
+@test "notify --event fail uses the failed title and sound" {
+  run "$TERMAINDER" notify --event fail "deploy failed"
+  grep -qx '❌ Failed' "$CALLS"
+  grep -qx 'Basso' "$CALLS"
+}
+
+@test "notify --event attention uses the needs-you title and sound" {
+  run "$TERMAINDER" notify --event attention "input needed"
+  grep -qx '🔔 Needs you' "$CALLS"
+  grep -qx 'Ping' "$CALLS"
+}
+
+@test "notify --title overrides the title" {
+  run "$TERMAINDER" notify --title "backup" "uploaded 2 GB"
+  grep -qx 'backup' "$CALLS"
+  ! grep -qx '✅ Finished' "$CALLS"
+}
+
+@test "notify joins several words into one message" {
+  run "$TERMAINDER" notify build is done
+  grep -qx 'build is done' "$CALLS"
+}
+
+@test "notify without a message exits 2 with usage" {
+  run "$TERMAINDER" notify
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage: termainder notify"* ]]
+  [ ! -e "$CALLS" ]
+}
+
+@test "notify with a blank message exits 2" {
+  run "$TERMAINDER" notify "   "
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage: termainder notify"* ]]
+}
+
+@test "notify with an unknown event exits 2" {
+  run "$TERMAINDER" notify --event bogus "x"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage: termainder notify"* ]]
+  [ ! -e "$CALLS" ]
+}
+
+@test "notify with an unknown option exits 2" {
+  run "$TERMAINDER" notify --bogus "x"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage: termainder notify"* ]]
+}
+
+@test "notify --event without a value exits 2" {
+  run "$TERMAINDER" notify --event
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage: termainder notify"* ]]
+}
+
+@test "notify -- lets a message start with a dash" {
+  run "$TERMAINDER" notify -- "--looks like an option"
+  [ "$status" -eq 0 ]
+  grep -qxF -- '--looks like an option' "$CALLS"
+}
+
+@test "notify passes a hostile message as an argument, never in the script" {
+  run "$TERMAINDER" notify '"; do shell script "touch /tmp/pwned" --'
+  grep -qxF '"; do shell script "touch /tmp/pwned" --' "$CALLS"
+  [ -z "$(sed '/^--$/q' "$CALLS" | grep pwned || true)" ]
+}
+
+@test "notify cuts a long multi-line message to one short line" {
+  long="$(printf 'x%.0s' {1..200})"
+  run "$TERMAINDER" notify "first
+$long"
+  line="$(grep -F 'first x' "$CALLS")"
+  [ "${#line}" -eq 80 ]
+}
+
+@test "notify stays quiet when you are in the tab it ran from" {
+  focused_stubs
+  STUB_TTY=/dev/ttys001 run "$TERMAINDER" notify "done"
+  [ "$status" -eq 0 ]
+  [ -z "$(grep 'Finished' "$CALLS" || true)" ]
+}
+
+@test "notify still notifies when another window of the same terminal is in front" {
+  focused_stubs
+  STUB_TTY=/dev/ttys009 run "$TERMAINDER" notify "done"
+  grep -qx '✅ Finished' "$CALLS"
+}
+
+@test "notify --always notifies even in the tab it ran from" {
+  focused_stubs
+  STUB_TTY=/dev/ttys001 run "$TERMAINDER" notify --always "done"
+  grep -qx '✅ Finished' "$CALLS"
+}
+
+@test "notify respects TERMAINDER_ALWAYS=1" {
+  focused_stubs
+  STUB_TTY=/dev/ttys001 TERMAINDER_ALWAYS=1 run "$TERMAINDER" notify "done"
+  grep -qx '✅ Finished' "$CALLS"
+}
+
+@test "notify honors a silenced sound" {
+  TERMAINDER_SOUND_DONE= run "$TERMAINDER" notify "x"
+  grep -qx '✅ Finished' "$CALLS"
+  ! grep -q 'sound name' "$CALLS"
 }

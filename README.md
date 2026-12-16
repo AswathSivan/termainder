@@ -9,15 +9,23 @@
 
 [![CI](https://github.com/AswathSivan/termainder/actions/workflows/ci.yml/badge.svg)](https://github.com/AswathSivan/termainder/actions/workflows/ci.yml)
 
-Get a macOS notification, with a sound, when a terminal command or a Claude Code response finishes, but only when you are away from the terminal.
+Get a macOS notification, with a sound, when a terminal command, script or tool finishes or needs you, but only when you are not looking at it. It works for anything that runs in a terminal, including the terminal inside an editor such as VS Code.
 
-Start a long build, switch to something else, and termainder tells you when it is done, and whether it passed or failed.
+Start a long build, a test run or a coding agent, switch to something else, and termainder tells you when it is done, and whether it passed or failed.
 
 ## Requirements
 
-- macOS with **zsh** (the default shell since macOS Catalina).
-- Terminal.app and iTerm2 get tab-level detection: you are only "away" if you are in another tab or app. Other terminals (Ghostty, Warp, kitty, Alacritty, WezTerm, Hyper) and editors with a built-in terminal (VS Code, Cursor, Zed) are detected at app level.
-- Claude Code is optional.
+- macOS. The automatic part (the plugin that watches your commands) needs **zsh**, the default shell since macOS Catalina. The `termainder notify` command works from any shell or script.
+- Claude Code, or any other tool you want to connect, is optional.
+
+**When are you "away"?** termainder only stays quiet when it can tell that the shell that ran the command is the tab or pane in front of you.
+
+| Where it runs | What termainder knows | Result |
+|---|---|---|
+| Terminal.app, iTerm2 | The exact tab or pane in front | Quiet only if it is the one you are in. Another window or tab of the same app still notifies. |
+| Any other terminal (Ghostty, Warp, kitty, Alacritty, WezTerm, Hyper) and editor terminals (VS Code, Cursor, Zed) | Only which app is in front, not which window or pane | Always notifies, so you never miss a result because you were in a different window or pane. |
+
+If you work in one pane at a time in such a terminal and want quiet while it is in front, set `TERMAINDER_FOCUS=app`.
 
 ## Install
 
@@ -48,12 +56,32 @@ termainder test     # sends a test notification with a sound
 
 Then run `sleep 15`, switch to another app, and wait. You should get a banner and a sound. If you stay in the terminal, you will not, which is the point.
 
+## Notify from anything
+
+`termainder notify` raises a notification from any script, tool or agent. It uses the same away check, sounds and escaping as everything else.
+
+```sh
+make build; termainder notify "build finished"
+termainder notify --event fail "deploy failed"
+termainder notify --event attention "needs your input"
+termainder notify --title backup "uploaded 2 GB"
+```
+
+| Option | Meaning |
+|---|---|
+| `--event done` (default), `fail`, `attention` | Picks the title (✅ Finished, ❌ Failed, 🔔 Needs you) and the sound. |
+| `--title TEXT` | Replaces the title. |
+| `--always` | Notifies even when you are in the tab it ran from. `TERMAINDER_ALWAYS=1` does the same. |
+| `--` | Ends the options, so a message can start with a dash. |
+
+The message is one short line (longer text is cut). There is no duration threshold, because the caller decides when something is worth a notification. It exits 0 whether or not it notified, and 2 for a usage error.
+
 ## How it works
 
 - A zsh plugin records when each command starts and ends. A command that ran longer than the threshold (10 seconds by default) is a candidate.
-- termainder asks macOS which app is in front and, for Terminal.app and iTerm2, which tab. If you are looking at the terminal that ran the command, it stays quiet.
+- termainder checks whether you are looking at the tab or pane that ran the command (see the table above). If you are, it stays quiet.
 - Otherwise it sends a notification: ✅ for success, ❌ for failure with the exit code, and a different sound for each.
-- Claude Code runs as one long command, so it uses Claude Code's own hooks instead. You get a notification when a response finishes, and one when Claude is waiting for you.
+- Tools that run as one long command, such as a coding agent, only finish when you quit them. They can call `termainder notify` from their own hooks for each step, and there is a ready-made hook for Claude Code.
 
 Everything runs locally. termainder makes no network calls and collects nothing.
 
@@ -65,7 +93,8 @@ Set these in `~/.zshrc` (or in the environment Claude Code starts from).
 |---|---|---|
 | `TERMAINDER_THRESHOLD` | `10` | Only notify for commands that ran at least this many seconds. A value that is not a number falls back to 10. |
 | `TERMAINDER_IGNORE` | `vim less ssh top` | Programs that never notify. A space-separated list. |
-| `TERMAINDER_ALWAYS` | `0` | Set to `1` to notify even when the terminal is in front. |
+| `TERMAINDER_ALWAYS` | `0` | Set to `1` to notify even when you are looking at the terminal that ran the command. |
+| `TERMAINDER_FOCUS` | unset | Set to `app` to stay quiet whenever a terminal app is in front, even if it is a different window or pane. Without it, only Terminal.app and iTerm2 can be quiet, because only they say which window you are in. |
 | `TERMAINDER_SHOW_COMMAND` | `0` | By default the banner shows only the program name (`curl`), because arguments often hold secrets. Set to `1` to show the whole command. |
 | `TERMAINDER_SOUND_DONE` | termainder's own sound (`Glass` if not installed) | Sound for a command that succeeded, and for a finished Claude Code response. |
 | `TERMAINDER_SOUND_FAIL` | termainder's own sound (`Basso` if not installed) | Sound for a command that failed. |
@@ -87,9 +116,9 @@ termainder ships three short sounds of its own, one per event, in `assets/sounds
 
 **No sound.** In the Script Editor pane, turn on **Play sound for notification**. Then check that the sound variables are not set to empty.
 
-**I get a notification while I am looking at the terminal.** In Terminal.app and iTerm2, only the tab you are in counts as present. In other terminals and in editors with a built-in terminal, termainder only knows which app is in front, so any other app in front means "away".
+**I get a notification while I am looking at the terminal.** In Terminal.app and iTerm2, only the exact tab or pane you are in counts as present. In every other terminal, and in editors with a built-in terminal, termainder cannot tell which window or pane you are in, so it notifies rather than risk hiding a result. If you only ever use one pane there, set `TERMAINDER_FOCUS=app` to stay quiet while that app is in front.
 
-**macOS may ask whether osascript can control Terminal.** If it does, allow it. termainder uses that to learn which tab is selected. If you decline, it falls back to the app-level check.
+**macOS may ask whether osascript can control Terminal.** If it does, allow it. termainder uses that to learn which tab is selected. If you decline, termainder cannot tell which tab you are in, so it notifies.
 
 **Nothing happens in terminals that were already open.** The plugin loads when a shell starts. Open a new tab.
 
@@ -103,7 +132,11 @@ This removes the `~/.zshrc` line, the `termainder` link and termainder's three s
 
 ## FAQ
 
-**Does it work with bash or fish?** Not yet. It needs zsh.
+**Is it only for Claude Code?** No. The plugin notifies for any command you run in zsh, and `termainder notify` lets any tool or script raise a notification. Claude Code is one ready-made integration.
+
+**Does it work in the VS Code terminal?** Yes. VS Code does not tell other programs which terminal pane is in front, so termainder always notifies there (unless you set `TERMAINDER_FOCUS=app`).
+
+**Does it work with bash or fish?** The automatic plugin needs zsh, so not yet. `termainder notify` works from any shell.
 
 **Does it work over ssh or in tmux?** Not yet. You are only notified for commands your local zsh runs.
 

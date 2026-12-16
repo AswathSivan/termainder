@@ -68,7 +68,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 # Project: termainder
 
-A macOS tool that sends a notification when a terminal command (or a Claude Code response) finishes, but only when the user is away from the terminal window.
+A macOS tool that sends a notification when any terminal command, script or tool finishes or needs the user (including coding agents such as Claude Code), but only when the user is not looking at the terminal that ran it.
 
 ## Development principles
 
