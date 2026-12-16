@@ -96,3 +96,29 @@ setup() {
   run "$INSTALL" --bogus
   [ "$status" -eq 2 ]
 }
+
+@test "refuses to overwrite a termainder file that is not ours, and changes nothing" {
+  mkdir -p "$TERMAINDER_BIN_DIR"
+  echo mine > "$TERMAINDER_BIN_DIR/termainder"
+  run "$INSTALL"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"already exists"* ]]
+  [ "$(cat "$TERMAINDER_BIN_DIR/termainder")" = mine ]
+  [ ! -e "$ZDOTDIR/.zshrc" ]
+}
+
+@test "refuses to replace a symlink that points somewhere else" {
+  mkdir -p "$TERMAINDER_BIN_DIR"
+  ln -s /usr/bin/true "$TERMAINDER_BIN_DIR/termainder"
+  run "$INSTALL"
+  [ "$status" -eq 1 ]
+  [ "$(readlink "$TERMAINDER_BIN_DIR/termainder")" = /usr/bin/true ]
+}
+
+@test "replaces a link left by a termainder clone in another folder" {
+  mkdir -p "$TERMAINDER_BIN_DIR"
+  ln -s /old/place/bin/termainder "$TERMAINDER_BIN_DIR/termainder"
+  run "$INSTALL"
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$TERMAINDER_BIN_DIR/termainder")" = "$ROOT/bin/termainder" ]
+}

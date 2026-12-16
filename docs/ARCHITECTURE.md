@@ -11,11 +11,10 @@ termainder notifies you when a terminal command or a Claude Code response finish
 ## Components
 
 ```
-bin/termainder                CLI entry: notify, check, test, doctor, install
+bin/termainder                CLI entry: test, doctor, --version
 lib/decision.zsh              PURE: should we notify?
 lib/focus.zsh                 frontmost app / tty detection, one adapter per terminal
 lib/notify.zsh                osascript and terminal-notifier backends
-lib/config.zsh                env vars and ~/.config/termainder/config
 plugin/termainder.plugin.zsh  preexec / precmd hooks
 integrations/claude-code/     Stop / Notification hook script and settings snippet
 ```

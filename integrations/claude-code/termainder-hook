@@ -2,7 +2,7 @@
 # termainder hook for Claude Code. Handles UserPromptSubmit, Stop and
 # Notification events (JSON on stdin). Never fails the hook: always exit 0.
 # shortcut: the script is located without resolving symlinks, so install it
-# by path, not by symlink; revisit in install.sh (milestone 7).
+# by path, not by symlink. install.sh prints the path to use.
 set -uo pipefail
 trap 'exit 0' ERR
 
@@ -41,12 +41,12 @@ case "$event" in
     duration=$(( $(date +%s) - started ))
     project="$(basename "$(field cwd)")"
     should_notify "$duration" 0 "claude" "$(focus_flag "$tty")" || exit 0
-    send_notification "✅ Claude Code finished" "$(format_body "$project" "$duration" 0)"
+    send_notification "✅ Claude Code finished" "$(format_body "$project" "$duration" 0)" "$(sound_for "done")"
     ;;
   Notification)
     # Claude is waiting on you: the duration threshold does not apply.
     TERMAINDER_THRESHOLD=0 should_notify 0 0 "claude" "$(focus_flag "$tty")" || exit 0
-    send_notification "🔔 Claude Code needs you" "$(truncate_text "$(field message)")"
+    send_notification "🔔 Claude Code needs you" "$(truncate_text "$(field message)")" "$(sound_for attention)"
     ;;
 esac
 exit 0

@@ -14,4 +14,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - zsh plugin using `preexec` and `precmd` hooks.
 - Claude Code integration: `UserPromptSubmit`, `Stop` and `Notification` hooks.
 - `termainder test` and `termainder doctor` commands.
-- `install.sh` with `--uninstall`.
+- `install.sh` with `--uninstall`. It links `termainder` onto your `PATH` and refuses to overwrite a different file.
+- A distinct sound per event (finished, failed, needs you), set with `TERMAINDER_SOUND_DONE`, `TERMAINDER_SOUND_FAIL` and `TERMAINDER_SOUND_ATTENTION`.
+
+### Changed
+
+- Banners show only the program name by default, because command arguments can hold secrets. `TERMAINDER_SHOW_COMMAND=1` shows the whole command.
+- A `TERMAINDER_THRESHOLD` that is not a number falls back to 10 instead of printing errors.
+
+### Security
+
+- The Claude Code hook no longer evaluates the contents of its start-time file as code, and exits 0 on a corrupt file.

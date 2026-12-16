@@ -34,7 +34,7 @@ If you already have hooks for these events, add the entry to the existing list.
 | `Stop` | Notifies "Claude Code finished" with the project name and how long the response took, if it took at least `TERMAINDER_THRESHOLD` seconds and you are away. |
 | `Notification` | Notifies right away with Claude's message, if you are away. The duration threshold does not apply. |
 
-The same settings as the zsh plugin apply: `TERMAINDER_THRESHOLD`, `TERMAINDER_ALWAYS`, `TERMAINDER_SOUND` and `TERMAINDER_BACKEND`. Set them in the environment Claude Code starts from.
+The same settings as the zsh plugin apply: `TERMAINDER_THRESHOLD`, `TERMAINDER_ALWAYS`, `TERMAINDER_BACKEND` and the sound variables (see the [README](../README.md#configuration)). A finished response plays the "done" sound, and "needs you" plays the "attention" sound. Set them in the environment Claude Code starts from.
 
 The hook always exits 0, so it can never block or fail a Claude Code session. It needs no extra tools: it parses JSON with `plutil`, which ships with macOS.
 

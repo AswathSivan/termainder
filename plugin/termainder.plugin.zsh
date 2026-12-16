@@ -18,13 +18,14 @@ _termainder_precmd() {
   local code=$?
   [[ -n "$_termainder_start" ]] || return 0
   local cmd="$_termainder_cmd" duration=$(( EPOCHSECONDS - _termainder_start ))
+  local event=done; [[ "$code" == 0 ]] || event=fail
   unset _termainder_start _termainder_cmd
 
   # Cheap checks first; asking macOS for focus is slow.
   should_notify "$duration" "$code" "$cmd" 0 || return 0
   {
     should_notify "$duration" "$code" "$cmd" "$(focus_flag "${TTY:-}")" || exit 0
-    send_notification "$(format_title "$code")" "$(format_body "$cmd" "$duration" "$code")"
+    send_notification "$(format_title "$code")" "$(format_body "$(display_command "$cmd")" "$duration" "$code")" "$(sound_for "$event")"
   } >/dev/null 2>&1 &!
   _termainder_pid=$!
 }

@@ -4,7 +4,7 @@
 setup() {
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   TERMAINDER="$ROOT/bin/termainder"
-  unset TERMAINDER_BACKEND TERMAINDER_SOUND
+  unset TERMAINDER_BACKEND TERMAINDER_SOUND TERMAINDER_SOUND_DONE TERMAINDER_SOUND_FAIL TERMAINDER_SOUND_ATTENTION
 
   STUBS="$BATS_TEST_TMPDIR/stubs"
   CALLS="$BATS_TEST_TMPDIR/calls"
@@ -78,4 +78,15 @@ setup() {
   TERMAINDER_BACKEND=terminal-notifier run "$TERMAINDER" test
   [ "$status" -eq 0 ]
   grep -qx -- '-title' "$CALLS"
+}
+
+@test "test plays the done sound" {
+  run "$TERMAINDER" test
+  grep -qx 'Glass' "$CALLS"
+}
+
+@test "doctor tells you which macOS notification settings to check" {
+  run "$TERMAINDER" doctor
+  [[ "$output" == *"Script Editor"* ]]
+  [[ "$output" == *"Persistent"* ]]
 }

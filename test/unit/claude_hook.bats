@@ -3,7 +3,7 @@
 setup() {
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOOK="$ROOT/integrations/claude-code/termainder-hook"
-  unset TERMAINDER_THRESHOLD TERMAINDER_IGNORE TERMAINDER_ALWAYS TERMAINDER_SOUND TERMAINDER_BACKEND
+  unset TERMAINDER_THRESHOLD TERMAINDER_IGNORE TERMAINDER_ALWAYS TERMAINDER_SOUND TERMAINDER_SOUND_DONE TERMAINDER_SOUND_FAIL TERMAINDER_SOUND_ATTENTION TERMAINDER_BACKEND
   export TMPDIR="$BATS_TEST_TMPDIR/tmp"
   mkdir -p "$TMPDIR"
 
@@ -75,8 +75,9 @@ start_file() { echo "$TMPDIR/termainder-$1"; }
 
 @test "a hostile Notification message is passed as an argument, never in the script" {
   run hook '{"hook_event_name":"Notification","session_id":"s1","message":"\"; do shell script \"touch /tmp/pwned\" --"}'
-  [ "$(tail -n 1 "$CALLS")" = '"; do shell script "touch /tmp/pwned" --' ]
-  ! grep -q pwned <(head -n -2 "$CALLS")
+  grep -qxF '"; do shell script "touch /tmp/pwned" --' "$CALLS"
+  # Everything up to the first bare "--" is the AppleScript; the message must not be in it.
+  [ -z "$(sed '/^--$/q' "$CALLS" | grep pwned || true)" ]
 }
 
 @test "a session id that is not a plain token is rejected (no path traversal)" {
@@ -129,4 +130,21 @@ STUB
   run hook '{"hook_event_name":"Stop","session_id":"s1","cwd":"/x/p"}'
   [ "$status" -eq 0 ]
   [ ! -e "$BATS_TEST_TMPDIR/pwned" ]
+}
+
+@test "Stop plays the done sound" {
+  echo $(( $(date +%s) - 20 )) > "$(start_file s1)"
+  run hook '{"hook_event_name":"Stop","session_id":"s1","cwd":"/x/p"}'
+  grep -qx 'Glass' "$CALLS"
+}
+
+@test "Notification plays the attention sound" {
+  run hook '{"hook_event_name":"Notification","session_id":"s1","message":"m"}'
+  grep -qx 'Ping' "$CALLS"
+}
+
+@test "TERMAINDER_SOUND_ATTENTION overrides the attention sound" {
+  TERMAINDER_SOUND_ATTENTION=Hero run hook '{"hook_event_name":"Notification","session_id":"s1","message":"m"}'
+  grep -qx 'Hero' "$CALLS"
+  ! grep -qx 'Ping' "$CALLS"
 }

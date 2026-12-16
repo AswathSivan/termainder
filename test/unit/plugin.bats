@@ -4,7 +4,7 @@
 setup() {
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   PLUGIN="$ROOT/plugin/termainder.plugin.zsh"
-  unset TERMAINDER_THRESHOLD TERMAINDER_IGNORE TERMAINDER_ALWAYS TERMAINDER_SOUND TERMAINDER_BACKEND
+  unset TERMAINDER_SHOW_COMMAND TERMAINDER_THRESHOLD TERMAINDER_IGNORE TERMAINDER_ALWAYS TERMAINDER_SOUND TERMAINDER_SOUND_DONE TERMAINDER_SOUND_FAIL TERMAINDER_SOUND_ATTENTION TERMAINDER_BACKEND
 
   STUBS="$BATS_TEST_TMPDIR/stubs"
   CALLS="$BATS_TEST_TMPDIR/calls"
@@ -52,7 +52,7 @@ run_hooks() {
 @test "notifies with the real exit status when away" {
   TERMAINDER_THRESHOLD=0 run_hooks 3 "make build"
   grep -qx '❌ Failed' "$CALLS"
-  grep -qx 'make build · exit 3 · 0s' "$CALLS"
+  grep -qx 'make · exit 3 · 0s' "$CALLS"
 }
 
 @test "notifies success when away" {
@@ -96,7 +96,7 @@ run_hooks() {
     for f in $precmd_functions; do $f; done
     while kill -0 "$_termainder_pid" 2>/dev/null; do sleep 0.05; done
   ' _ "$PLUGIN"
-  grep -Eqx 'slow cmd · [1-3]s' "$CALLS"  # tolerate a slow machine
+  grep -Eqx 'slow · [1-3]s' "$CALLS"  # tolerate a slow machine
 }
 
 @test "the notification does not block the prompt" {
@@ -108,4 +108,31 @@ run_hooks() {
     for f in $precmd_functions; do $f; done
   ' _ "$PLUGIN"
   [ $((SECONDS - start)) -lt 2 ]
+}
+
+@test "a successful command plays the done sound" {
+  TERMAINDER_THRESHOLD=0 run_hooks 0 "make build"
+  grep -qx 'Glass' "$CALLS"
+}
+
+@test "a failed command plays the fail sound" {
+  TERMAINDER_THRESHOLD=0 run_hooks 3 "make build"
+  grep -qx 'Basso' "$CALLS"
+}
+
+@test "an empty sound variable silences the notification" {
+  TERMAINDER_SOUND_DONE= TERMAINDER_THRESHOLD=0 run_hooks 0 "make build"
+  grep -qx '✅ Finished' "$CALLS"
+  ! grep -q 'sound name' "$CALLS"
+}
+
+@test "the banner hides command arguments by default" {
+  TERMAINDER_THRESHOLD=0 run_hooks 0 "curl -H 'Authorization: Bearer SECRET' https://example.com"
+  grep -qE '^curl · [0-9]+s$' "$CALLS"
+  ! grep -q SECRET "$CALLS"
+}
+
+@test "TERMAINDER_SHOW_COMMAND=1 shows the full command in the banner" {
+  TERMAINDER_SHOW_COMMAND=1 TERMAINDER_THRESHOLD=0 run_hooks 0 "make build"
+  grep -qE '^make build · [0-9]+s$' "$CALLS"
 }

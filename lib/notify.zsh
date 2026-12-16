@@ -19,6 +19,25 @@ truncate_text() {
   echo "$text"
 }
 
+# display_command <command>: what a banner may show. Arguments often hold
+# secrets, so by default only the program name; TERMAINDER_SHOW_COMMAND=1 shows
+# the full command. A leading VAR=value word shows "command": quoted values
+# cannot be split safely, so we do not try to find the program after it.
+display_command() {
+  local cmd="$1" word
+  if [[ "${TERMAINDER_SHOW_COMMAND:-0}" == 1 ]]; then
+    truncate_text "$cmd"
+    return
+  fi
+  cmd="${cmd#"${cmd%%[![:space:]]*}"}"
+  word="${cmd%%[[:space:]]*}"
+  if [[ -z "$word" || "$word" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
+    echo command
+  else
+    echo "${word##*/}"
+  fi
+}
+
 # format_body <command> <duration_seconds> <exit_status>
 format_body() {
   local cmd duration="$2" code="$3" elapsed
@@ -37,9 +56,21 @@ format_body() {
   fi
 }
 
-# send_notification <title> <body>   (backend: TERMAINDER_BACKEND, sound: TERMAINDER_SOUND)
+# sound_for <done|fail|attention>: prints the sound name for an event.
+# Precedence: TERMAINDER_SOUND_<EVENT>, then TERMAINDER_SOUND, then the default.
+# A variable that is set but empty means silent.
+sound_for() {
+  case "$1" in
+    done) echo "${TERMAINDER_SOUND_DONE-${TERMAINDER_SOUND-Glass}}" ;;
+    fail) echo "${TERMAINDER_SOUND_FAIL-${TERMAINDER_SOUND-Basso}}" ;;
+    attention) echo "${TERMAINDER_SOUND_ATTENTION-${TERMAINDER_SOUND-Ping}}" ;;
+    *) return 1 ;;
+  esac
+}
+
+# send_notification <title> <body> [sound]   (backend: TERMAINDER_BACKEND)
 send_notification() {
-  local title="$1" body="$2" sound="${TERMAINDER_SOUND:-}"
+  local title="$1" body="$2" sound="${3:-}"
   case "${TERMAINDER_BACKEND:-osascript}" in
     osascript)
       # `--` stops osascript from reading a leading-dash argument as an option.

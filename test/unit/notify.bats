@@ -2,7 +2,7 @@
 
 setup() {
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-  unset TERMAINDER_BACKEND TERMAINDER_SOUND
+  unset TERMAINDER_SHOW_COMMAND TERMAINDER_BACKEND TERMAINDER_SOUND TERMAINDER_SOUND_DONE TERMAINDER_SOUND_FAIL TERMAINDER_SOUND_ATTENTION
   # shellcheck source=lib/notify.zsh
   source "$ROOT/lib/notify.zsh"
 
@@ -68,8 +68,8 @@ setup() {
   [ "$(head -n 1 "$CALLS")" = "osascript" ]
 }
 
-@test "TERMAINDER_SOUND is passed as an argument to osascript" {
-  TERMAINDER_SOUND="Glass" send_notification "T" "B"
+@test "a sound argument is passed as an argument to osascript" {
+  send_notification "T" "B" "Glass"
   [ "$(tail -n 1 "$CALLS")" = "Glass" ]
 }
 
@@ -83,8 +83,8 @@ setup() {
   [ "${lines[4]}" = "-B; rm -rf" ]
 }
 
-@test "terminal-notifier gets -sound when TERMAINDER_SOUND is set" {
-  TERMAINDER_BACKEND=terminal-notifier TERMAINDER_SOUND=Glass send_notification "T" "B"
+@test "terminal-notifier gets -sound when a sound is given" {
+  TERMAINDER_BACKEND=terminal-notifier send_notification "T" "B" "Glass"
   run cat "$CALLS"
   [ "${lines[5]}" = "-sound" ]
   [ "${lines[6]}" = "Glass" ]
@@ -94,4 +94,98 @@ setup() {
   TERMAINDER_BACKEND=bogus run send_notification "T" "B"
   [ "$status" -ne 0 ]
   [ ! -e "$CALLS" ]
+}
+
+@test "no sound argument means no sound" {
+  send_notification "T" "B"
+  ! grep -q 'sound name' "$CALLS"
+}
+
+# sound_for <done|fail|attention>: defaults, overrides, and silence.
+
+@test "sound_for defaults: done Glass, fail Basso, attention Ping" {
+  [ "$(sound_for done)" = Glass ]
+  [ "$(sound_for fail)" = Basso ]
+  [ "$(sound_for attention)" = Ping ]
+}
+
+@test "sound_for: a per-event variable wins" {
+  TERMAINDER_SOUND_FAIL=Funk run sound_for fail
+  [ "$output" = Funk ]
+}
+
+@test "sound_for: TERMAINDER_SOUND overrides every default" {
+  TERMAINDER_SOUND=Hero run sound_for done
+  [ "$output" = Hero ]
+  TERMAINDER_SOUND=Hero run sound_for attention
+  [ "$output" = Hero ]
+}
+
+@test "sound_for: a per-event variable beats TERMAINDER_SOUND" {
+  TERMAINDER_SOUND=Hero TERMAINDER_SOUND_DONE=Pop run sound_for done
+  [ "$output" = Pop ]
+}
+
+@test "sound_for: a variable set to empty means silent" {
+  TERMAINDER_SOUND_DONE= run sound_for done
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  TERMAINDER_SOUND= run sound_for fail
+  [ -z "$output" ]
+}
+
+@test "sound_for: an unknown event fails" {
+  run sound_for bogus
+  [ "$status" -eq 1 ]
+  [ -z "$output" ]
+}
+
+@test "sound_for: every per-event variable set to empty means silent" {
+  TERMAINDER_SOUND_FAIL= run sound_for fail
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  TERMAINDER_SOUND_ATTENTION= run sound_for attention
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+}
+
+# display_command <command>: what the banner may show. The program name only,
+# unless TERMAINDER_SHOW_COMMAND=1. Secrets often live in the arguments.
+
+@test "display_command shows only the program name" {
+  [ "$(display_command 'make build --token=abc123')" = make ]
+}
+
+@test "display_command strips the directory from the program" {
+  [ "$(display_command '/usr/bin/curl -H "Authorization: Bearer x" https://h')" = curl ]
+  [ "$(display_command './scripts/deploy.sh prod')" = deploy.sh ]
+}
+
+@test "display_command ignores leading whitespace" {
+  [ "$(display_command '   ls -la')" = ls ]
+}
+
+@test "display_command never shows a leading VAR=value word" {
+  out="$(display_command 'API_KEY=hunter2 npm test')"
+  [ "$out" = command ]
+  out="$(display_command 'FOO="a secret" npm test')"
+  [ "$out" = command ]
+}
+
+@test "display_command on an empty command shows a placeholder" {
+  [ "$(display_command '')" = command ]
+  [ "$(display_command '   ')" = command ]
+}
+
+@test "display_command shows the full (truncated) command when TERMAINDER_SHOW_COMMAND=1" {
+  TERMAINDER_SHOW_COMMAND=1 run display_command 'make build --token=abc123'
+  [ "$output" = 'make build --token=abc123' ]
+}
+
+@test "display_command full mode still truncates to one short line" {
+  long="$(printf 'x%.0s' {1..200})"
+  TERMAINDER_SHOW_COMMAND=1 run display_command "$long"
+  [ "${#output}" -eq 80 ]
+}
+
+@test "display_command does not leak a path-valued assignment" {
+  [ "$(display_command 'TOKEN=/secret/path npm test')" = command ]
 }

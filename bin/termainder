@@ -25,8 +25,11 @@ doctor() {
       failed=1
     fi
   done
-  # macOS offers no scriptable way to read notification permission.
-  echo "Run 'termainder test' to confirm notifications are allowed for your terminal."
+  # macOS offers no scriptable way to read notification permission or style.
+  echo "Run 'termainder test' to confirm notifications are allowed."
+  echo "Notifications come from Script Editor. In System Settings > Notifications > Script Editor,"
+  echo "set the alert style to Persistent so banners stay on screen, and turn on sound."
+  echo "The first tab check may ask to let osascript control Terminal or iTerm2; allow it."
   return "$failed"
 }
 
@@ -37,7 +40,7 @@ case "${1:-}" in
   test)
     # shellcheck source=lib/notify.zsh
     source "$root/lib/notify.zsh"
-    send_notification "✅ termainder" "Notifications are working"
+    send_notification "✅ termainder" "Notifications are working" "$(sound_for "done")"
     ;;
   doctor)
     doctor

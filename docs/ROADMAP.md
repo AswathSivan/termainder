@@ -1,21 +1,169 @@
 # Roadmap
 
-Progress toward v0.1.0. Every milestone is built test-first (red, green, refactor); see [CLAUDE.md](../CLAUDE.md).
+termainder is growing from a notifier into a **mission control for your terminals**: one small menu bar window that shows everything running in every terminal (normal terminals and IDE terminals), tells you when something finishes or needs you, and lets you manage it.
 
-- [x] **1. Scaffold**: MIT license, Makefile (`make test`, `make lint`), CI on a macOS runner, `bats-core` and `shellcheck` set up, a failing smoke test.
-- [x] **2. Decision engine (pure)**: `should_notify(duration, exit, command, focused)`. Covers the threshold, the ignore list, interactive programs and a focused terminal.
-- [x] **3. Notify backends**: message formatting (success or failure, command, duration, exit code) and escaping so command text cannot inject AppleScript. `osascript` by default, `terminal-notifier` optional.
-- [x] **4. Focus detection**: app-level frontmost check, then tab-level adapters for Terminal.app and iTerm2 (tty comparison). Other terminals fall back to app-level.
-- [x] **5. zsh plugin**: `preexec` and `precmd` hooks that capture the real exit status and do not break other hooks. Integration-tested with stubs.
-- [x] **6. Claude Code integration**: `Stop` and `Notification` hook script plus a documented `settings.json` snippet, reusing the decision engine.
-- [x] **7. CLI and install**: `termainder test`, `termainder doctor` (notification permission and dependency checks), `install.sh`.
-- [ ] **8. Docs and release**: README (quickstart, how it works, FAQ, troubleshooting), CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, issue and PR templates, CHANGELOG, tag v0.1.0.
+Every phase is built test-first (red, green, refactor); see [CLAUDE.md](../CLAUDE.md). The whole project stays **free to build, run and distribute**: no paid accounts, no paid services.
 
-## After v0.1.0
+## The plan on one page
 
-- Homebrew formula
-- Adapters for more terminals (Ghostty, Warp, kitty)
-- tmux and ssh support
+| Phase | Version | Name | What you get | Rough size |
+|---|---|---|---|---|
+| 0 | | Notifier core | Done. A notification when a zsh command or Claude Code response finishes and you are away. | done |
+| 1 | v0.1.0 | Reliable notifier | Our own sounds, safer banners, the logo, complete docs, a first public release. | 1 to 2 weeks |
+| 2 | v0.2 | See everything | The engine: finds everything running in every terminal, with `termainder status` and a safe `stop`. No window yet. | 2 to 3 weeks |
+| 3 | v0.3 | Easy install | `brew install termainder` and one `termainder setup` command, with an undo. | 1 to 2 weeks |
+| 4 | v0.4 | The app | The menu bar window: live list, Stop, Jump to the tab, settings. | 4 to 8 weeks |
+| 5 | v0.5 | More of the Mac | bash and fish, tmux and ssh, more terminals, Docker. | open ended |
+
+The sizes are rough guesses for part-time work. They will change as we learn. Phase 4 is the biggest and least certain.
+
+**Why this order:** each phase works on its own and can be released. Phase 2 is the engine the app needs, so the app in Phase 4 is only a window onto something already tested. Phase 3 comes before the app so there is already an easy way to install it.
+
+## How it will work (the idea in plain words)
+
+Two sources of information, merged by terminal (tty):
+
+| Source | It can see | It cannot see |
+|---|---|---|
+| **Process scan** (asks macOS what is running, using `ps` and `lsof`) | Everything running right now in every terminal: servers, queue workers, agents like `claude`, tests, `curl`. Works in IDE terminals and in terminals that were already open. No hook needed. | Exit codes, when exactly something finished, the exact command typed. |
+| **Shell hook** (what we have today) | The exact command, how long it took, its exit code, the moment it finished. | Anything not run through a zsh prompt. |
+
+The scan answers "what is running now". The hook answers "how did it end". Together they give the groups shown in the app:
+
+- **Needs you**: a Claude Code session waiting for an answer.
+- **Agents**: `claude`, `codex`, `aider` and similar.
+- **Servers and workers**: long-running things, especially anything listening on a port (`npm run dev` on `:3000`).
+- **Running**: foreground commands, tests, builds, `curl`.
+- **Idle terminals**: a shell waiting at a prompt.
+- **Finished**: results, with a clear mark for failures.
+
+We checked on a real Mac that the scan sees dev servers, Claude sessions and idle shells across several terminals, without extra permissions. We have not measured its CPU cost yet.
+
+## Look, sound and brand
+
+These apply to every phase. The goal is a product that feels calm, modern and native to the Mac.
+
+**Look (the window, Phase 4)**
+- Minimal. One small window, no clutter, plenty of space. The most important thing ("needs you") is always at the top.
+- Native macOS look: system fonts, the translucent window material, rounded corners, and automatic light and dark mode. The user's accent color is respected.
+- Color is never the only signal. Every state also has a shape or icon, so it works for color-blind users.
+- Quiet motion: small, smooth transitions, and none at all if the user has "Reduce motion" on.
+- Fully usable from the keyboard and with VoiceOver.
+- Designed as a picture first (a clickable mock-up that you approve), then built.
+
+**Sound**
+- A small set of short, distinct sounds: one for finished, one for failed, one for "needs you". You should know which it was without looking.
+- The sounds are **our own**, created by us so there are no licensing questions. Apple's system sounds stay available as a fallback and are never copied into the repo.
+- `termainder setup` installs them into `~/Library/Sounds` so macOS can play them by name. (We still need to confirm this works with `osascript`.)
+- Volume stays at the system level. Mute and quiet hours are a setting.
+
+**Notifications**
+- Until the app exists (Phases 1 to 3), notifications come from `osascript` and carry Script Editor's icon and no buttons. This is a macOS limit, and we say so in the docs. We improve the text and sounds instead.
+- From Phase 4 the app sends its **own** notifications: the termainder icon, a clear title, and **Jump** and **Stop** buttons. Related notifications are grouped so they do not pile up.
+- An app cannot force the "stay on screen" style. That is a macOS setting. The first-run checklist walks the user to it.
+
+**Brand and logo**
+- An original logo and wordmark, drawn by us as a plain vector file (`assets/`), so it can be changed and reused freely. No stock art and no third-party symbols in it.
+- A simple mark that works small: in the menu bar (a single-color template image that adapts to light and dark), as the app icon, and as the GitHub social preview.
+- Free tools only: the vector file is the source, and macOS's built-in tools make the icon sizes.
+
+## Phase 0: Notifier core (done)
+
+- [x] Scaffold, CI, license, `make test` and `make lint`.
+- [x] Decision engine, notification backends, focus detection.
+- [x] zsh plugin, Claude Code hook, `termainder test`, `termainder doctor`, `install.sh`.
+- [x] Repo standards (contributing, security, templates, changelog).
+
+## Phase 1: Reliable notifier (v0.1.0)
+
+**Goal:** a stranger can install it, hear a sound, see a banner that stays, and not leak a password from a command line.
+
+- [x] **Sounds.** A default sound, and a different sound for finished, failed and "needs you" (`TERMAINDER_SOUND_DONE`, `_FAIL`, `_ATTENTION`). Empty turns a sound off. First with Apple's system sounds by name.
+- [ ] **Our own sound set.** Three short original sounds, generated by a script in the repo so we own them. `install.sh` copies them to `~/Library/Sounds`. System sounds remain the fallback.
+- [ ] **Logo and wordmark.** Concepts, your pick, then the final vector file in `assets/`, a GitHub social preview image, and the README header.
+- [x] **Private banners.** Show only the program name by default, not the full command (it can contain secrets). `TERMAINDER_SHOW_COMMAND=1` shows everything.
+- [x] **Installer safety.** Refuse to overwrite a `termainder` file that is not ours. Document moving the folder.
+- [x] **macOS settings, documented.** Script Editor must be set to Persistent alerts with sound on. `doctor` mentions this and the "control Terminal" permission prompt.
+- [x] **Docs match reality.** Fix the architecture doc and the stale hook comment. Full README: quickstart, how it works, FAQ, troubleshooting.
+- [x] **CI hardening.** `permissions: contents: read` in the workflow.
+- [ ] **Release.** Version `0.1.0`, CHANGELOG, tag, GitHub release.
+- [ ] **Open source basics.** A "not affiliated with Anthropic or Apple" line in the README. A trademark search for the name `termainder` (not done yet; not a legal clearance).
+
+**Done when:** CI is green, the README alone gets a new user to a working banner with sound, and the release is tagged.
+
+## Phase 2: See everything (v0.2)
+
+**Goal:** `termainder status` lists everything running in every terminal on this Mac, and `termainder stop` can end one safely. No window yet.
+
+- [ ] **Session store.** The hook writes one small record per terminal (tty, folder, command, state, start, end, exit code) under `~/Library/Application Support/termainder/`, readable only by you. Nothing leaves the Mac.
+- [ ] **Process scanner.** Parse `ps` and `lsof` output into sessions: terminal, foreground command, idle or running, how long, listening port, which app (from `TERM_PROGRAM`). Tested with saved sample output, so tests never need a live Mac.
+- [ ] **Classifier.** Sort sessions into the groups above. Long-running or listening processes count as servers and workers.
+- [ ] **`termainder status`** with a readable table and `--json` (the app will use the JSON).
+- [ ] **Safe `termainder stop`.** Acts only on processes termainder recorded. Checks the process is still the same command (PIDs get reused) before sending anything. Sends Ctrl-C first and offers a force kill only as a second step.
+- [ ] **Redaction.** Hide secret-looking parts of command lines (tokens, passwords, `Authorization` headers) before anything is stored or shown.
+- [ ] **Event notifications from the scan.** Notify when a tracked long-running process disappears (a server crashed, an agent finished), even in terminals without the hook.
+
+**Done when:** on your Mac, `status` correctly shows at least three terminals including a VS Code terminal and a Claude session, `stop` ends a test process and refuses to touch a stale PID, and the scan's CPU use is measured and written down.
+
+**Decisions for you:** what counts as a "server or worker" by default (port-listening only, or also anything running longer than N minutes).
+
+## Phase 3: Easy install (v0.3)
+
+**Goal:** any Mac user who lives in a terminal installs it with two commands and can undo it completely.
+
+- [ ] **`termainder setup`.** Shows each change before making it, and keeps backups. It adds the zsh line, merges the Claude Code hooks into `~/.claude/settings.json` without disturbing your other settings (using only tools that ship with macOS), sends a test notification, and explains any macOS permission that blocks it.
+- [ ] **`termainder setup --undo`** removes exactly what setup added.
+- [ ] **Homebrew formula in our own tap.** `brew tap AswathSivan/termainder` then `brew install termainder`. It builds from source on the user's Mac, so it needs no paid Apple account and shows no "unidentified developer" warning.
+- [ ] **Bigger `doctor`.** Checks every part of the setup and prints the fix for anything wrong.
+- [ ] **Test on a clean Mac** (a fresh user account or a free macOS virtual machine).
+
+**Done when:** on a clean macOS account, two commands give a working setup in under five minutes, and `--undo` leaves no trace.
+
+**Why not a downloadable app:** a download with no warning needs Apple's paid developer account ($99 a year). We chose the free route. If the project is ever funded, a signed download can be added.
+
+## Phase 4: The app (v0.4)
+
+**Goal:** a menu bar window, like a small control panel, that shows and manages everything from Phase 2.
+
+- [ ] **Design first.** A clickable mock-up of the window, in light and dark, reviewed by you before any Swift is written. It follows the principles in "Look, sound and brand". Our own look and our own icon (we do not copy other apps).
+- [ ] **Branded notifications.** The app sends its own notifications with the termainder icon and Jump and Stop buttons, grouped per terminal. We must first confirm that a locally built app can send them without a paid signing account.
+- [ ] **App icon and menu bar icon** from the logo: the full-color icon, and a single-color template version for the menu bar.
+- [ ] **Read-only window.** A SwiftUI menu bar popover that shows the live groups using `termainder status --json`. One small icon with a count, so it does not get lost in a crowded menu bar or behind the notch.
+- [ ] **Actions.** Stop, Jump to the tab (exact tab in Terminal.app and iTerm2; bring the app to the front for IDE terminals), Dismiss, Mute for an hour.
+- [ ] **Settings in the app.** Sounds per event, the notification threshold, the ignore list, what to hide. No file editing.
+- [ ] **First-run checklist.** One row per thing set up, with a fix button for anything that failed.
+- [ ] **Starts at login** (macOS's built-in login item), and a clean uninstall.
+- [ ] **Swift test and style rules** added to `CLAUDE.md` before the first line of Swift.
+- [ ] Needs **macOS 13 or later**, built for both Apple Silicon and Intel.
+
+**Done when:** a new user installs from Homebrew, finishes the first-run checklist, and manages a real mix of terminals (a server, an agent, a test run, an IDE terminal) from the window.
+
+**Risks:** newer macOS versions change menu bar behavior, the "control Terminal" permission prompt confuses users, and the Swift side is new to this project. We will build a small prototype early to find problems before committing to the full app.
+
+## Phase 5: More of the Mac (v0.5 and later)
+
+- [ ] bash and fish support.
+- [ ] tmux and ssh awareness (today we would only see "tmux" or "ssh", not the jobs inside).
+- [ ] Jump to the exact tab in more terminals.
+- [ ] Docker containers.
+- [ ] A signed, downloadable app, only if funding ever pays for the Apple account.
+
+## What we will not do
+
+- Show or kill *every process on the Mac*. That is a different product (Activity Monitor), and a kill button on arbitrary processes is dangerous.
+- See inside remote machines, or GUI apps that do not run in a terminal.
+- Collect any data. No network calls and no telemetry, ever. This will be written in `SECURITY.md`.
+
+## Open source and legal checklist
+
+- [ ] MIT license (done). No third-party runtime code.
+- [ ] README disclaimer: not affiliated with or endorsed by Anthropic, Apple, or the terminals named.
+- [ ] Name search for `termainder` (US and international trademark databases).
+- [ ] Our own logo, app icon and artwork, drawn from scratch. Check Apple's SF Symbols license before using any symbol in a logo or icon (inside the app's own screens is fine).
+- [ ] Our own sounds, generated by a script in the repo. Apple's system sounds are used by name only, never copied into the repo.
+- [ ] Decide how the logo itself is licensed (the code is MIT; a logo is often kept more restricted so others cannot pass off a fork as the original).
+- [ ] `SECURITY.md` states that command lines stay local, are redacted, and are stored with owner-only permissions.
+- [ ] Community basics: issue labels, "good first issue" tags, contribution guide (done), code of conduct (done).
 
 ## Defaults
 
@@ -23,6 +171,10 @@ Progress toward v0.1.0. Every milestone is built test-first (red, green, refacto
 |---|---|
 | `TERMAINDER_THRESHOLD` | 10 seconds |
 | `TERMAINDER_IGNORE` | `vim less ssh top` |
-| `TERMAINDER_SOUND` | none |
+| `TERMAINDER_SOUND_DONE` | `Glass` |
+| `TERMAINDER_SOUND_FAIL` | `Basso` |
+| `TERMAINDER_SOUND_ATTENTION` | `Ping` |
+| `TERMAINDER_SOUND` | unset (one sound for all events) |
+| `TERMAINDER_SHOW_COMMAND` | off (banner shows the program name only) |
 | `TERMAINDER_BACKEND` | `osascript` |
 | `TERMAINDER_ALWAYS` | off (skip when the terminal is focused) |

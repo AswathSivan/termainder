@@ -30,6 +30,12 @@ case "${1:-}" in
   *) echo "usage: install.sh [--uninstall]" >&2; exit 2 ;;
 esac
 
+# Refuse before changing anything: the command name may belong to someone else.
+if { [[ -e "$link" ]] || [[ -L "$link" ]]; } && ! { [[ -L "$link" ]] && [[ "$(readlink "$link")" == */bin/termainder ]]; }; then
+  echo "termainder: $link already exists and is not a termainder link. Move it away and run install.sh again." >&2
+  exit 1
+fi
+
 if grep -qF "$line" "$zshrc" 2>/dev/null; then
   echo "termainder: already in $zshrc"
 else
