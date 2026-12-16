@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# termainder hook for Claude Code. Handles UserPromptSubmit, Stop and
+# Notification events (JSON on stdin). Never fails the hook: always exit 0.
+# shortcut: the script is located without resolving symlinks, so install it
+# by path, not by symlink; revisit in install.sh (milestone 7).
+set -uo pipefail
+trap 'exit 0' ERR
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=lib/decision.zsh
+source "$root/lib/decision.zsh"
+# shellcheck source=lib/focus.zsh
+source "$root/lib/focus.zsh"
+# shellcheck source=lib/notify.zsh
+source "$root/lib/notify.zsh"
+
+input="$(cat)"
+field() { printf '%s' "$input" | plutil -extract "$1" raw -o - - 2>/dev/null; }
+
+event="$(field hook_event_name)" || exit 0
+session="$(field session_id)" || exit 0
+# The id names a file in $TMPDIR, so accept only a plain token.
+[[ "$session" =~ ^[A-Za-z0-9_-]+$ ]] || exit 0
+start_file="${TMPDIR:-/tmp}/termainder-$session"
+
+# The hook runs without a controlling terminal of its own; claude's tty is its parent's.
+tty_name="$(ps -o tty= -p "$PPID" 2>/dev/null | tr -d ' ')"
+tty=""
+[[ -n "$tty_name" && "$tty_name" != "??" ]] && tty="/dev/$tty_name"
+
+case "$event" in
+  UserPromptSubmit)
+    date +%s > "$start_file"
+    ;;
+  Stop)
+    [[ -f "$start_file" ]] || exit 0
+    started="$(cat "$start_file")"
+    rm -f "$start_file"
+    # The file is untrusted input: it goes into arithmetic below.
+    [[ "$started" =~ ^[0-9]+$ ]] || exit 0
+    duration=$(( $(date +%s) - started ))
+    project="$(basename "$(field cwd)")"
+    should_notify "$duration" 0 "claude" "$(focus_flag "$tty")" || exit 0
+    send_notification "✅ Claude Code finished" "$(format_body "$project" "$duration" 0)"
+    ;;
+  Notification)
+    # Claude is waiting on you: the duration threshold does not apply.
+    TERMAINDER_THRESHOLD=0 should_notify 0 0 "claude" "$(focus_flag "$tty")" || exit 0
+    send_notification "🔔 Claude Code needs you" "$(truncate_text "$(field message)")"
+    ;;
+esac
+exit 0
