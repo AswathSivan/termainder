@@ -31,7 +31,7 @@ The Claude Code hook enters at step 3 with the event data read from stdin.
 
 ## Focus detection
 
-- **App level:** is the frontmost app a terminal? Works for any terminal.
+- **App level:** is the frontmost app a terminal? Works for any terminal. Code editors with an integrated terminal (VS Code, Cursor, Zed) count too, but only at app level: you are treated as present whenever the editor is frontmost, even if you are in another file.
 - **Tab level:** Terminal.app and iTerm2 expose the selected tab's tty via AppleScript. If it differs from the tty of the finished shell, you are in another tab, so notify.
 
 Each terminal adapter implements the same interface, so adding one is a single file.
