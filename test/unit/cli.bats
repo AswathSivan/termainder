@@ -2,6 +2,7 @@
 # CLI subcommands run for real, with macOS tools stubbed on PATH.
 
 setup() {
+  export TERMAINDER_SOUND_DIR="$BATS_TEST_TMPDIR/sounds"  # never read the real ~/Library/Sounds
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   TERMAINDER="$ROOT/bin/termainder"
   unset TERMAINDER_BACKEND TERMAINDER_SOUND TERMAINDER_SOUND_DONE TERMAINDER_SOUND_FAIL TERMAINDER_SOUND_ATTENTION

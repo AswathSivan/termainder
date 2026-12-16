@@ -56,14 +56,24 @@ format_body() {
   fi
 }
 
+# _default_sound <event> <system sound>: our own sound once install.sh has put
+# it in the sound folder, otherwise the macOS system sound.
+_default_sound() {
+  if [[ -f "${TERMAINDER_SOUND_DIR:-$HOME/Library/Sounds}/termainder-$1.aiff" ]]; then
+    echo "termainder-$1"
+  else
+    echo "$2"
+  fi
+}
+
 # sound_for <done|fail|attention>: prints the sound name for an event.
 # Precedence: TERMAINDER_SOUND_<EVENT>, then TERMAINDER_SOUND, then the default.
 # A variable that is set but empty means silent.
 sound_for() {
   case "$1" in
-    done) echo "${TERMAINDER_SOUND_DONE-${TERMAINDER_SOUND-Glass}}" ;;
-    fail) echo "${TERMAINDER_SOUND_FAIL-${TERMAINDER_SOUND-Basso}}" ;;
-    attention) echo "${TERMAINDER_SOUND_ATTENTION-${TERMAINDER_SOUND-Ping}}" ;;
+    done) echo "${TERMAINDER_SOUND_DONE-${TERMAINDER_SOUND-$(_default_sound "done" Glass)}}" ;;
+    fail) echo "${TERMAINDER_SOUND_FAIL-${TERMAINDER_SOUND-$(_default_sound fail Basso)}}" ;;
+    attention) echo "${TERMAINDER_SOUND_ATTENTION-${TERMAINDER_SOUND-$(_default_sound attention Ping)}}" ;;
     *) return 1 ;;
   esac
 }

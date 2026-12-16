@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 setup() {
+  export TERMAINDER_SOUND_DIR="$BATS_TEST_TMPDIR/sounds"  # never read the real ~/Library/Sounds
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOOK="$ROOT/integrations/claude-code/termainder-hook"
   unset TERMAINDER_THRESHOLD TERMAINDER_IGNORE TERMAINDER_ALWAYS TERMAINDER_SOUND TERMAINDER_SOUND_DONE TERMAINDER_SOUND_FAIL TERMAINDER_SOUND_ATTENTION TERMAINDER_BACKEND

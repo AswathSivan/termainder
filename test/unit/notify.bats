@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 setup() {
+  export TERMAINDER_SOUND_DIR="$BATS_TEST_TMPDIR/sounds"  # never read the real ~/Library/Sounds
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   unset TERMAINDER_SHOW_COMMAND TERMAINDER_BACKEND TERMAINDER_SOUND TERMAINDER_SOUND_DONE TERMAINDER_SOUND_FAIL TERMAINDER_SOUND_ATTENTION
   # shellcheck source=lib/notify.zsh
@@ -188,4 +189,30 @@ setup() {
 
 @test "display_command does not leak a path-valued assignment" {
   [ "$(display_command 'TOKEN=/secret/path npm test')" = command ]
+}
+
+# Our own sounds are used once installed; the system sounds are the fallback.
+
+install_sounds() { mkdir -p "$TERMAINDER_SOUND_DIR"; for n in done fail attention; do : > "$TERMAINDER_SOUND_DIR/termainder-$n.aiff"; done; }
+
+@test "sound_for uses termainder's own sounds when they are installed" {
+  install_sounds
+  [ "$(sound_for done)" = termainder-done ]
+  [ "$(sound_for fail)" = termainder-fail ]
+  [ "$(sound_for attention)" = termainder-attention ]
+}
+
+@test "sound_for falls back to system sounds for any event whose file is missing" {
+  install_sounds
+  rm "$TERMAINDER_SOUND_DIR/termainder-fail.aiff"
+  [ "$(sound_for done)" = termainder-done ]
+  [ "$(sound_for fail)" = Basso ]
+}
+
+@test "sound variables still win over installed sounds" {
+  install_sounds
+  TERMAINDER_SOUND_DONE=Hero run sound_for done
+  [ "$output" = Hero ]
+  TERMAINDER_SOUND= run sound_for done
+  [ -z "$output" ]
 }

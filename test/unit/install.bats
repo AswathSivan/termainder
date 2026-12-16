@@ -5,6 +5,7 @@ setup() {
   INSTALL="$ROOT/install.sh"
   export ZDOTDIR="$BATS_TEST_TMPDIR/home"
   export TERMAINDER_BIN_DIR="$BATS_TEST_TMPDIR/bin"
+  export TERMAINDER_SOUND_DIR="$BATS_TEST_TMPDIR/sounds"
   mkdir -p "$ZDOTDIR"
 }
 
@@ -121,4 +122,29 @@ setup() {
   run "$INSTALL"
   [ "$status" -eq 0 ]
   [ "$(readlink "$TERMAINDER_BIN_DIR/termainder")" = "$ROOT/bin/termainder" ]
+}
+
+@test "installs the three sounds" {
+  run "$INSTALL"
+  [ "$status" -eq 0 ]
+  for e in done fail attention; do
+    cmp "$ROOT/assets/sounds/termainder-$e.aiff" "$TERMAINDER_SOUND_DIR/termainder-$e.aiff"
+  done
+}
+
+@test "installing sounds leaves other sounds alone" {
+  mkdir -p "$TERMAINDER_SOUND_DIR"
+  echo mine > "$TERMAINDER_SOUND_DIR/Mine.aiff"
+  "$INSTALL"
+  [ "$(cat "$TERMAINDER_SOUND_DIR/Mine.aiff")" = mine ]
+}
+
+@test "--uninstall removes our sounds and keeps other sounds" {
+  mkdir -p "$TERMAINDER_SOUND_DIR"
+  echo mine > "$TERMAINDER_SOUND_DIR/Mine.aiff"
+  "$INSTALL"
+  run "$INSTALL" --uninstall
+  [ "$status" -eq 0 ]
+  for e in done fail attention; do [ ! -e "$TERMAINDER_SOUND_DIR/termainder-$e.aiff" ]; done
+  [ "$(cat "$TERMAINDER_SOUND_DIR/Mine.aiff")" = mine ]
 }

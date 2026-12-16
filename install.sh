@@ -8,6 +8,7 @@ root="$(cd "$(dirname "$0")" && pwd)"
 zshrc="${ZDOTDIR:-$HOME}/.zshrc"
 bin_dir="${TERMAINDER_BIN_DIR:-$HOME/.local/bin}"
 link="$bin_dir/termainder"
+sound_dir="${TERMAINDER_SOUND_DIR:-$HOME/Library/Sounds}"
 line="source \"$root/plugin/termainder.plugin.zsh\""
 
 uninstall() {
@@ -21,6 +22,8 @@ uninstall() {
   if [[ -L "$link" && "$(readlink "$link")" == "$root/bin/termainder" ]]; then
     rm "$link"
   fi
+  # Only our own three files; other sounds in the folder stay.
+  rm -f "$sound_dir"/termainder-done.aiff "$sound_dir"/termainder-fail.aiff "$sound_dir"/termainder-attention.aiff
   echo "termainder: uninstalled. Claude Code hooks in ~/.claude/settings.json must be removed by hand."
 }
 
@@ -46,6 +49,10 @@ fi
 mkdir -p "$bin_dir"
 ln -sf "$root/bin/termainder" "$link"
 echo "termainder: command installed at $link"
+
+mkdir -p "$sound_dir"
+cp "$root"/assets/sounds/termainder-*.aiff "$sound_dir/"
+echo "termainder: sounds installed in $sound_dir"
 case ":$PATH:" in
   *":$bin_dir:"*) ;;
   *) echo "termainder: $bin_dir is not on your PATH; add it to ~/.zshrc: export PATH=\"$bin_dir:\$PATH\"" ;;

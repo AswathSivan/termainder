@@ -2,6 +2,7 @@
 # Integration tests: the real plugin runs in zsh with stubbed macOS tools.
 
 setup() {
+  export TERMAINDER_SOUND_DIR="$BATS_TEST_TMPDIR/sounds"  # never read the real ~/Library/Sounds
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   PLUGIN="$ROOT/plugin/termainder.plugin.zsh"
   unset TERMAINDER_SHOW_COMMAND TERMAINDER_THRESHOLD TERMAINDER_IGNORE TERMAINDER_ALWAYS TERMAINDER_SOUND TERMAINDER_SOUND_DONE TERMAINDER_SOUND_FAIL TERMAINDER_SOUND_ATTENTION TERMAINDER_BACKEND
