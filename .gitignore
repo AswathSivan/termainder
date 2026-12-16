@@ -1,0 +1,6 @@
+.DS_Store
+# Personal Claude Code settings; CLAUDE.md is the shared project guidance.
+.claude/
+*.swp
+*~
+coverage/
