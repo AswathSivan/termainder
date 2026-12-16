@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="title">
+  <title id="title">termainder: get notified when your terminal finishes</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0e0e12"/>
+      <stop offset="1" stop-color="#1b1b23"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <g transform="translate(140 192) scale(2)">
+    <circle cx="64" cy="64" r="46" fill="none" stroke="#f5f5f7" stroke-opacity=".22" stroke-width="10"/>
+    <path d="M64 18A46 46 0 1 1 18 64" fill="none" stroke="#fbbf24" stroke-width="10" stroke-linecap="round"/>
+    <path d="M42 48L62 64L42 80" fill="none" stroke="#f5f5f7" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M68 80H86" fill="none" stroke="#f5f5f7" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <g font-family="-apple-system, 'SF Pro Display', system-ui, 'Helvetica Neue', sans-serif">
+    <text x="440" y="322" font-size="112" font-weight="650" letter-spacing="-3" fill="#f5f5f7">term<tspan fill="#fbbf24">ainder</tspan></text>
+    <text x="444" y="392" font-size="34" fill="#a0a0aa">Get notified when your terminal finishes.</text>
+    <text x="444" y="440" font-size="34" fill="#a0a0aa">Only when you are away from it.</text>
+  </g>
+</svg>

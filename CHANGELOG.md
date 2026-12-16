@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Claude Code integration: `UserPromptSubmit`, `Stop` and `Notification` hooks.
 - `termainder test` and `termainder doctor` commands.
 - `install.sh` with `--uninstall`. It links `termainder` onto your `PATH` and refuses to overwrite a different file.
+- Logo, a single-color menu bar icon and a GitHub social preview image in `assets/`.
 - A distinct sound per event (finished, failed, needs you), set with `TERMAINDER_SOUND_DONE`, `TERMAINDER_SOUND_FAIL` and `TERMAINDER_SOUND_ATTENTION`.
 
 ### Changed

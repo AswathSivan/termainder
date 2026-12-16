@@ -1,4 +1,11 @@
-# termainder
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" alt="termainder logo" width="96" height="96">
+  </picture>
+</p>
+
+<h1 align="center">termainder</h1>
 
 [![CI](https://github.com/AswathSivan/termainder/actions/workflows/ci.yml/badge.svg)](https://github.com/AswathSivan/termainder/actions/workflows/ci.yml)
 
