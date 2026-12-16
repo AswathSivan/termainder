@@ -72,6 +72,20 @@ notify_cmd() {
   send_notification "${title:-$default_title}" "$(truncate_text "$message")" "$(sound_for "$event")"
 }
 
+# status: what is running in every terminal on this Mac.
+status_cmd() {
+  local fmt=table
+  case "${1:-}" in
+    "") ;;
+    --json) fmt=json ;;
+    *) echo "usage: termainder status [--json]" >&2; exit 2 ;;
+  esac
+  [[ $# -le 1 ]] || { echo "usage: termainder status [--json]" >&2; exit 2; }
+  # shellcheck source=lib/scan.zsh
+  source "$root/lib/scan.zsh"
+  scan_status "$root/lib" "$fmt" || { echo "termainder: could not read the process list" >&2; exit 1; }
+}
+
 case "${1:-}" in
   --version)
     echo "termainder ${VERSION}"
@@ -87,6 +101,10 @@ case "${1:-}" in
   notify)
     shift
     notify_cmd "$@"
+    ;;
+  status)
+    shift
+    status_cmd "$@"
     ;;
   *)
     echo "termainder: unknown command '${1:-}'" >&2

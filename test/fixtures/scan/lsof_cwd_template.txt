@@ -1,0 +1,27 @@
+p612
+fcwd
+n@REPOS@/termainder/lib
+p632
+fcwd
+n@REPOS@/web client
+p642
+fcwd
+n@REPOS@/api
+p651
+fcwd
+n@REPOS@/scratch
+p652
+fcwd
+n@REPOS@/api
+p662
+fcwd
+n@REPOS@/web client
+p672
+fcwd
+n@REPOS@/scratch
+p621
+fcwd
+n@REPOS@/scratch
+p721
+fcwd
+n@REPOS@/scratch

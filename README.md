@@ -76,6 +76,25 @@ termainder notify --title backup "uploaded 2 GB"
 
 The message is one short line (longer text is cut). There is no duration threshold, because the caller decides when something is worth a notification. It exits 0 whether or not it notified, and 2 for a usage error.
 
+## See what is running
+
+```sh
+termainder status          # a table
+termainder status --json   # the same data, for other tools
+```
+
+```
+GROUP    TITLE                      PROJECT          APP        TTY       UP       PORT        CPU   MEM
+agent    claude                     shop-api         Terminal   ttys000   2d 8h    -           1%    150M
+server   npm run dev                web-client       VS Code    ttys003   1d 4h    3000        0%    40M
+running  make test                  api-gateway      Ghostty    ttys004   0:41     -           78%   20M
+idle     zsh                        shop-api         Terminal   ttys002   3h 10m   -           0%    1M
+```
+
+It lists what is running in every terminal on this Mac, including editor terminals and terminals that were open before you installed termainder, and it works from any shell. A **server** is anything listening on a port, and a **worker** matches a short list (`queue:work`, `sidekiq`, `celery`, `horizon`, `resque`). Agents such as Claude Code, Codex and Aider are recognised by name.
+
+This is new and not released yet. Not shown yet: whether an agent is waiting for you, results of finished commands, and stopping a process. The title shows the program and up to two plain words and never a flag or a value, so secrets on a command line do not appear.
+
 ## How it works
 
 - A zsh plugin records when each command starts and ends. A command that ran longer than the threshold (10 seconds by default) is a candidate.

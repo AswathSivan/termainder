@@ -85,6 +85,13 @@ The `id` combines the terminal, the process and its start time, so an id never p
 
 A process matches the first rule that fits, in the order above.
 
+Details that came from running the scanner on a real machine:
+- Only processes **attached to a terminal** count. Without that, system services and editor helper processes that listen on ports would all look like servers.
+- **An agent's own listening ports are not shown.** Agents open local ports for their own tooling, and those are not dev servers.
+- A **background job** that is not a server, worker or agent is left out. termainder's own plugin starts background jobs, and they must not appear as work.
+- A row aggregates its whole foreground process group: CPU and memory are summed, and ports are collected, across the helper processes of a command (`npm` and its `node` child).
+- The row title is the program plus up to two plain words, and it **stops at the first flag, assignment, credential or URL**, so a flag's value can never appear in it.
+
 ## Actions and their safety rules
 
 | Action | What it does | Safety rule |
@@ -147,6 +154,26 @@ Decided on 2026-12-16 by the project owner, who chose to follow common industry 
 | 5 | Scan frequency | Every **2 s** while the window is open, every **10 s** while it is closed and something is running, every **30 s** when everything is idle. Use **timer tolerance** so macOS can batch wake-ups, and **pause while the screen is locked or the Mac sleeps.** Measure the cost. | Polling is the main running cost. Adaptive polling, tolerance and pausing are the standard ways to keep a menu bar app light. |
 | 6 | Finished history | Keep the **last 50 entries or 24 hours, whichever is less.** Store the **redacted** command. Files are readable only by the user (mode 0600). A **Clear history** button. | Commands can hold secrets, so keep little, for a short time, and redact before storing. |
 | 7 | No zsh hook installed | The window works from the **scanner alone**, showing "ended" with no exit code. `termainder setup` offers the hook. | The product degrades gracefully instead of needing a full setup to be useful. |
+
+### Measured scan cost (decision 5)
+
+Measured on 2026-12-16 on the maintainer's Mac (Apple silicon, 23 terminal processes across 11 terminals), shell scanner, best of five:
+
+| Part | Time |
+|---|---|
+| `ps` process list | about 40 ms |
+| `lsof` listening ports | about 37 ms |
+| `lsof` working folders | about 12 ms |
+| parsing, classifying, rendering | about 24 ms |
+| **One whole scan** | **about 113 ms** |
+
+At the chosen intervals that is roughly 6% of one core every 2 s (window open), 1.2% every 10 s, and 0.4% every 30 s. The 2 s rate is higher than a menu bar app should use, so before the app polls that often, reduce the work per scan:
+
+- Cache each process's folder and project (they rarely change), which saves the folder lookup and the project walk on most scans.
+- Look up listening ports less often than the process list.
+- In the app, read the process list natively instead of starting `ps` and `lsof` (the 40 ms floor of the shell scanner). The shell scanner stays as the reference implementation and the command-line tool.
+
+These are not built. One machine, one run: treat the numbers as an order of magnitude.
 
 ### Rules that come with these decisions
 

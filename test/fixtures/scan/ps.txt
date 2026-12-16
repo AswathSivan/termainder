@@ -1,0 +1,31 @@
+  600     1   600     0 ??       Ss   10-02:00:00   1.2  90000 /System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal
+  700     1   700     0 ??       Ss   05-01:00:00   2.0 250000 /Applications/Visual Studio Code.app/Contents/MacOS/Electron
+  710   700   700     0 ??       S    05-01:00:00   0.5  80000 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin) --type=utility
+  715   710   700     0 ??       S    05-01:00:00   0.1  40000 node /Applications/Visual Studio Code.app/Contents/Resources/app/out/bootstrap-fork --type=ptyHost
+  610   600   610   612 ttys001  Ss   02-08:05:56   0.0   4160 login -pf dev
+  611   610   611   612 ttys001  S    02-08:05:56   0.0    544 -zsh
+  612   611   612   612 ttys001  S+   02-08:05:45  26.6 158416 claude
+  613   612   612   612 ttys001  S+   02-08:05:44   0.0   4560 npm exec @playwright/mcp@latest
+  614   613   612   612 ttys001  S+   02-08:05:43   0.0   5120 node /home/dev/.npm/_npx/abc123/node_modules/.bin/mcp-server
+  620   600   620   621 ttys002  Ss      03:10:11   0.0   4160 login -pf dev
+  621   620   621   621 ttys002  Ss+     03:10:11   0.0    544 /bin/zsh -il
+  630   600   630   632 ttys003  Ss      23:15:21   0.0   4160 login -pf dev
+  631   630   631   632 ttys003  S       23:15:21   0.0    544 -zsh
+  632   631   632   632 ttys003  S+      23:15:20   0.0   4560 npm run dev
+  633   632   632   632 ttys003  S+      23:15:19  11.8 480000 node /code/web/node_modules/.bin/next dev
+  634   633   632   632 ttys003  S+      23:15:18   0.2  30000 /code/web/node_modules/@esbuild/darwin-arm64/bin/esbuild --service=0.19.0 --ping
+  640   600   640   642 ttys004  Ss         12:00   0.0   4160 login -pf dev
+  641   640   641   642 ttys004  S          12:00   0.0    544 -zsh
+  642   641   642   642 ttys004  S+         00:41  78.0  20480 make test
+  643   642   642   642 ttys004  R+         00:40   0.0   1024 sh -c pytest -x
+  650   600   650   651 ttys005  Ss      04:12:30   0.0   4160 login -pf dev
+  651   650   651   651 ttys005  Ss+     04:12:30   0.0    544 -zsh
+  652   651   652   651 ttys005  S       04:12:20  96.0 1485000 php artisan queue:work --queue=emails,default --tries=3
+  653   651   653   651 ttys005  S          03:00   0.0   1000 sleep 300
+  660   600   660   662 ttys006  Ss         14:05   0.0   4160 login -pf dev
+  661   660   661   662 ttys006  S          14:05   0.0    544 -zsh
+  662   661   662   662 ttys006  S+         14:00   6.1 532000 node /usr/local/lib/node_modules/@openai/codex/bin/codex.js
+  670   600   670   671 ttys007  Ss      01:02:03   0.0   4160 login -pf dev
+  671   670   671   671 ttys007  Ss+     01:02:03   0.0    544 -zsh
+  672   671   672   671 ttys007  S       00:59:00   0.1  16000 python3 -m http.server 8000
+  721   715   721   721 ttys008  Ss+     05:00:10   0.0    544 /bin/zsh -l

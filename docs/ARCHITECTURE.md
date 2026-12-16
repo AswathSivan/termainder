@@ -14,6 +14,9 @@ termainder notifies you when a terminal command or a Claude Code response finish
 bin/termainder                CLI entry: test, doctor, notify, --version
 lib/decision.zsh              PURE: should we notify?
 lib/focus.zsh                 frontmost app / tty detection, one adapter per terminal
+lib/scan.zsh                  the scanner: runs ps and lsof, finds the project, runs the pipeline
+lib/scan.awk                  PURE: classifies processes into sessions (agent, server, running, idle)
+lib/render.awk                PURE: sessions into a table or JSON
 lib/notify.zsh                osascript and terminal-notifier backends
 plugin/termainder.plugin.zsh  preexec / precmd hooks
 integrations/claude-code/     Stop / Notification hook script and settings snippet

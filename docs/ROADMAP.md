@@ -108,20 +108,20 @@ These apply to every phase. The goal is a product that feels calm, modern and na
 **Goal:** `termainder status` lists everything running in every terminal on this Mac, and `termainder stop` can end one safely. No window yet.
 
 - [ ] **Session store.** The hook writes one small record per terminal (tty, folder, command, state, start, end, exit code) under `~/Library/Application Support/termainder/`, readable only by you. Nothing leaves the Mac.
-- [ ] **Process scanner.** Parse `ps` and `lsof` output into sessions: terminal, foreground command, idle or running, how long, listening port, which app (from `TERM_PROGRAM`). Tested with saved sample output, so tests never need a live Mac.
-- [ ] **Classifier.** Sort sessions into the groups above. Long-running or listening processes count as servers and workers.
-- [ ] **`termainder status`** with a readable table and `--json` (the app will use the JSON).
+- [x] **Process scanner.** Parse `ps` and `lsof` output into sessions: terminal, foreground command, idle or running, how long, listening port, which app (from `TERM_PROGRAM`). Tested with saved sample output, so tests never need a live Mac.
+- [x] **Classifier.** Sort sessions into the groups above. Long-running or listening processes count as servers and workers.
+- [x] **`termainder status`** with a readable table and `--json` (the app will use the JSON).
 - [ ] **Safe `termainder stop`.** Acts only on processes termainder recorded. Checks the process is still the same command (PIDs get reused) before sending anything. Sends Ctrl-C first and offers a force kill only as a second step.
 - [ ] **Redaction.** Hide secret-looking parts of command lines (tokens, passwords, `Authorization` headers) before anything is stored or shown.
-- [ ] **Agent registry.** A list of known coding agents by process name (`claude`, `codex`, `gemini`, `aider`, `opencode`, `cursor-agent`, `copilot` and others) so the scanner shows them under **Agents**, and notices when one ends, with no hook installed. The list is easy to extend. See [INTEGRATIONS.md](INTEGRATIONS.md).
-- [ ] **Per-process details.** For every session: CPU and memory (from `ps`), the working folder and project name, and which terminal app it is in. Shown in the expanded row of the window.
+- [x] **Agent registry.** A list of known coding agents by process name (`claude`, `codex`, `gemini`, `aider`, `opencode`, `cursor-agent`, `copilot` and others) so the scanner shows them under **Agents**, and notices when one ends, with no hook installed. The list is easy to extend. See [INTEGRATIONS.md](INTEGRATIONS.md).
+- [x] **Per-process details.** For every session: CPU and memory (from `ps`), the working folder and project name, and which terminal app it is in. Shown in the expanded row of the window.
 - [ ] **Who holds this port.** A reliable `lsof` lookup, shown beside each listening port. (The window's "could not start" card is only a guess; see the spec.)
 - [ ] **Shared config file.** Settings live in `${XDG_CONFIG_HOME:-~/.config}/termainder/config`, which the shell code and the app both read, so the window can change them. Precedence: environment variable, then config file, then default. The shell reads it **as data, never `source`d**, accepts only known keys and validates values, and ignores a file that others can write. Sessions and history are kept separately in `~/Library/Application Support/termainder/`.
 - [ ] **Event notifications from the scan.** Notify when a tracked long-running process disappears (a server crashed, an agent finished), even in terminals without the hook.
 
 **Done when:** on your Mac, `status` correctly shows at least three terminals including a VS Code terminal and a Claude session, `stop` ends a test process and refuses to touch a stale PID, and the scan's CPU use is measured and written down.
 
-**Decided:** the seven design questions are settled; see [Decisions](design/WINDOW_SPEC.md#decisions). A server is anything listening on a port, a worker matches a short default list or is pinned by the user, and there is no time-based rule.
+**Slice 1 is built** (scanner, classifier, `status`, agent registry, per-process details; scan cost measured, see the spec). **Decided:** the seven design questions are settled; see [Decisions](design/WINDOW_SPEC.md#decisions). A server is anything listening on a port, a worker matches a short default list or is pinned by the user, and there is no time-based rule.
 
 ## Phase 3: Easy install (v0.3)
 

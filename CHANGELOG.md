@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `termainder status` and `termainder status --json`: everything running in every terminal on this Mac, grouped as agents, servers and workers, running commands and idle terminals, with uptime, CPU, memory, listening ports, working folder, project and terminal app. The title never shows a flag or a value.
+
 ## [0.1.0] - 2026-12-16
 
 First release.
