@@ -4,9 +4,43 @@ set -euo pipefail
 
 readonly VERSION="0.0.0"
 
+# Resolve symlinks so lib/ is found when installed as a link on PATH.
+src="${BASH_SOURCE[0]}"
+while [[ -L "$src" ]]; do
+  dir="$(cd "$(dirname "$src")" && pwd)"
+  src="$(readlink "$src")"
+  [[ "$src" == /* ]] || src="$dir/$src"
+done
+root="$(cd "$(dirname "$src")/.." && pwd)"
+
+doctor() {
+  local failed=0 tool
+  local required=(osascript lsappinfo plutil)
+  [[ "${TERMAINDER_BACKEND:-osascript}" == terminal-notifier ]] && required+=(terminal-notifier)
+  for tool in "${required[@]}"; do
+    if command -v "$tool" >/dev/null 2>&1; then
+      echo "ok       $tool"
+    else
+      echo "missing  $tool"
+      failed=1
+    fi
+  done
+  # macOS offers no scriptable way to read notification permission.
+  echo "Run 'termainder test' to confirm notifications are allowed for your terminal."
+  return "$failed"
+}
+
 case "${1:-}" in
   --version)
     echo "termainder ${VERSION}"
+    ;;
+  test)
+    # shellcheck source=lib/notify.zsh
+    source "$root/lib/notify.zsh"
+    send_notification "✅ termainder" "Notifications are working"
+    ;;
+  doctor)
+    doctor
     ;;
   *)
     echo "termainder: unknown command '${1:-}'" >&2
