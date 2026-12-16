@@ -13,6 +13,9 @@ source "$root/lib/decision.zsh"
 source "$root/lib/focus.zsh"
 # shellcheck source=lib/notify.zsh
 source "$root/lib/notify.zsh"
+# shellcheck source=lib/config.zsh
+source "$root/lib/config.zsh"
+config_load
 
 input="$(cat)"
 field() { printf '%s' "$input" | plutil -extract "$1" raw -o - - 2>/dev/null; }

@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 setup() {
+  export TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/no-config"  # never read a real config file
   export TERMAINDER_SOUND_DIR="$BATS_TEST_TMPDIR/sounds"  # never read the real ~/Library/Sounds
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOOK="$ROOT/integrations/claude-code/termainder-hook"
@@ -182,4 +183,11 @@ STUB
   TERMAINDER_SOUND_ATTENTION=Hero run hook '{"hook_event_name":"Notification","session_id":"s1","message":"m"}'
   grep -qx 'Hero' "$CALLS"
   ! grep -qx 'Ping' "$CALLS"
+}
+
+@test "the hook uses settings from the config file" {
+  export TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/cfg"
+  printf 'TERMAINDER_SOUND_ATTENTION=Hero\n' > "$TERMAINDER_CONFIG"; chmod 600 "$TERMAINDER_CONFIG"
+  run hook '{"hook_event_name":"Notification","session_id":"s1","message":"m"}'
+  grep -qx 'Hero' "$CALLS"
 }

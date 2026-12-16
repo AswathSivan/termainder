@@ -80,6 +80,8 @@ BEGIN {
   n = split("node ruby bun deno", a, " "); for (i = 1; i <= n; i++) RUNNER[a[i]] = 1
   n = split("zsh bash sh fish dash ksh tcsh", a, " "); for (i = 1; i <= n; i++) SHELL[a[i]] = 1
   NW = split("queue:work sidekiq celery horizon resque", WPAT, " ")
+  n = split(extra_agents, a, " "); for (i = 1; i <= n; i++) AGENT[a[i]] = 1       # from the config file
+  n = split(extra_workers, a, " "); for (i = 1; i <= n; i++) WPAT[++NW] = a[i]
   i = 0
   APAT[++i] = "/Terminal.app/";        ANAME[i] = "Terminal"
   APAT[++i] = "/iTerm.app/";           ANAME[i] = "iTerm2"

@@ -201,3 +201,19 @@ C	632	/code/web" ]
   [ "$status" -eq 0 ]
   [ -n "$output" ]
 }
+
+# --- extra agents and workers (from the config) --------------------------------
+
+@test "extra agent names are recognised" {
+  row="$(printf 'P 900 1 900 900 ttys099 S+ 00:10 0.0 1000 mytool --go\n' | awk -v extra_agents="other mytool" -f "$AWK")"
+  [ "$(printf '%s\n' "$row" | awk -F'\t' '{print $2 "|" $12}')" = "agent|mytool" ]
+  # without the setting it is just a running command
+  [ "$(printf 'P 900 1 900 900 ttys099 S+ 00:10 0.0 1000 mytool --go\n' | awk -f "$AWK" | awk -F'\t' '{print $2}')" = running ]
+}
+
+@test "extra worker patterns are recognised" {
+  line='P 901 1 901 900 ttys099 S 00:10 0.0 1000 myjob run --fast'
+  [ "$(printf '%s\n' "$line" | awk -v extra_workers="otherjob myjob" -f "$AWK" | awk -F'\t' '{print $2 "|" $3}')" = "server|worker" ]
+  # a background job with no such pattern is left out
+  [ -z "$(printf '%s\n' "$line" | awk -f "$AWK")" ]
+}

@@ -44,7 +44,7 @@ scan_collect() {
 scan_status() {
   local lib="$1" fmt="$2" tab rows pids
   tab="$(printf '\t')"
-  rows="$(scan_collect | awk -f "$lib/scan.awk" | sort -t "$tab" -k1,1n -k4,4 -k5,5n)" || return 1
+  rows="$(scan_collect | awk -v extra_agents="${TERMAINDER_AGENTS-}" -v extra_workers="${TERMAINDER_WORKERS-}" -f "$lib/scan.awk" | sort -t "$tab" -k1,1n -k4,4 -k5,5n)" || return 1
   pids="$(printf '%s\n' "$rows" | awk -F'\t' 'NF { printf "%s%s", sep, $5; sep = "," }')"
   {
     printf '%s\n' "$rows" | awk -F'\t' 'NF { print "S\t" $0 }'

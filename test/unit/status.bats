@@ -2,6 +2,7 @@
 # termainder status: the whole pipeline, with stubbed ps and lsof.
 
 setup() {
+  export TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/no-config"  # never read a real config file
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   TERMAINDER="$ROOT/bin/termainder"
   FIX="$ROOT/test/fixtures/scan"
@@ -94,4 +95,17 @@ jraw() {
   run "$TERMAINDER" status
   [ "$status" -eq 0 ]
   [[ "$output" == *"Nothing is running in a terminal"* ]]
+}
+
+@test "TERMAINDER_WORKERS makes a matching background job show up as a worker" {
+  run "$TERMAINDER" status
+  [[ "$output" != *"sleep 300"* ]]
+  TERMAINDER_WORKERS=sleep run "$TERMAINDER" status
+  [[ "$output" == *worker*"sleep 300"* ]]
+}
+
+@test "the config file can add workers and agents too" {
+  printf 'TERMAINDER_WORKERS=sleep\n' > "$BATS_TEST_TMPDIR/cfg"; chmod 600 "$BATS_TEST_TMPDIR/cfg"
+  TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/cfg" run "$TERMAINDER" status
+  [[ "$output" == *worker*"sleep 300"* ]]
 }

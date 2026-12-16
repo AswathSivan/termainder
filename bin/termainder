@@ -5,13 +5,20 @@ set -euo pipefail
 readonly VERSION="0.1.0"
 
 # Resolve symlinks so lib/ is found when installed as a link on PATH.
+# The folder is taken with shell built-ins, so this works even with a stripped PATH.
 src="${BASH_SOURCE[0]}"
+dir="${src%/*}"; [[ "$dir" == "$src" ]] && dir=.
 while [[ -L "$src" ]]; do
-  dir="$(cd "$(dirname "$src")" && pwd)"
+  dir="$(cd "$dir" && pwd)"
   src="$(readlink "$src")"
   [[ "$src" == /* ]] || src="$dir/$src"
+  dir="${src%/*}"; [[ "$dir" == "$src" ]] && dir=.
 done
-root="$(cd "$(dirname "$src")/.." && pwd)"
+root="$(cd "$dir/.." && pwd)"
+
+# shellcheck source=lib/config.zsh
+source "$root/lib/config.zsh"
+config_load
 
 doctor() {
   local failed=0 tool
@@ -25,6 +32,15 @@ doctor() {
       failed=1
     fi
   done
+  local cfg_file
+  cfg_file="$(config_path)"
+  if [[ -n "$_TERMAINDER_CONFIG_PROBLEM" ]]; then
+    echo "warning  config ignored: $_TERMAINDER_CONFIG_PROBLEM"
+  elif [[ -f "$cfg_file" ]]; then
+    echo "ok       config   $cfg_file"
+  else
+    echo "-        no config file (using defaults): $cfg_file"
+  fi
   # macOS offers no scriptable way to read notification permission or style.
   echo "Run 'termainder test' to confirm notifications are allowed."
   echo "Notifications come from Script Editor. In System Settings > Notifications > Script Editor,"

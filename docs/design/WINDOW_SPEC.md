@@ -134,7 +134,7 @@ The settings page edits the same options the shell code already reads from envir
 | Show the full command in banners | `TERMAINDER_SHOW_COMMAND` | |
 | Never notify for these programs | `TERMAINDER_IGNORE` | |
 | Sounds for Finished, Failed, Needs you | `TERMAINDER_SOUND_DONE`, `_FAIL`, `_ATTENTION` | |
-| Remind me again after | new: `TERMAINDER_REMIND_MINUTES` | Used by the app, and by the Claude hook if it ever repeats. |
+| Remind me again after | `TERMAINDER_REMIND_MINUTES` | Accepted by the config file today. Used by the app, and by the Claude hook if it ever repeats. |
 | Menu bar shows, icon shows status, group by, show idle terminals | app only | Not read by the shell code. |
 | Connected tools | managed by `termainder setup` | Each change keeps a backup and has an undo. |
 | Open at login | app only | The macOS login item. |

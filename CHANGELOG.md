@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A **config file**, `~/.config/termainder/config`, for every setting. Environment variables still win. It is read as data and never run, only known keys with valid values apply, and a file that others can write is ignored. A running shell picks up edits without a new tab, and `termainder doctor` shows which file is used or why it is ignored.
+- `TERMAINDER_WORKERS` and `TERMAINDER_AGENTS` add names to what `termainder status` recognises. `TERMAINDER_REMIND_MINUTES` is reserved for the app.
 - `termainder status` and `termainder status --json`: everything running in every terminal on this Mac, grouped as agents, servers and workers, running commands and idle terminals, with uptime, CPU, memory, listening ports, working folder, project and terminal app. The title never shows a flag or a value.
 
 ## [0.1.0] - 2026-12-16

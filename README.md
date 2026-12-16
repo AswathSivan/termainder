@@ -106,7 +106,27 @@ Everything runs locally. termainder makes no network calls and collects nothing.
 
 ## Configuration
 
-Set these in `~/.zshrc` (or in the environment Claude Code starts from).
+Settings can live in a **config file**, as environment variables, or both. Precedence, highest first: **environment variable, then config file, then the built-in default.**
+
+The config file is `~/.config/termainder/config` (or `$XDG_CONFIG_HOME/termainder/config`). It is plain `KEY=value` lines using the names below:
+
+```sh
+# ~/.config/termainder/config
+TERMAINDER_THRESHOLD=20
+TERMAINDER_SOUND_DONE=Hero
+TERMAINDER_IGNORE=vim less ssh top htop
+TERMAINDER_WORKERS=my-queue-runner
+```
+
+```sh
+mkdir -p ~/.config/termainder
+chmod 600 ~/.config/termainder/config   # a file others can write is ignored
+termainder doctor                        # shows which config file is in use, or why one is ignored
+```
+
+- A running shell picks up an edit to the file by itself, so you do not need to open a new tab. Environment variables are read when the shell starts, so a change to one needs a new tab.
+- The file is read as plain data and never run as a script. Lines that are not a known setting, or whose value is not valid, are ignored.
+- To use a different file, set `TERMAINDER_CONFIG` to its path.
 
 | Variable | Default | What it does |
 |---|---|---|
@@ -119,6 +139,9 @@ Set these in `~/.zshrc` (or in the environment Claude Code starts from).
 | `TERMAINDER_SOUND_FAIL` | termainder's own sound (`Basso` if not installed) | Sound for a command that failed. |
 | `TERMAINDER_SOUND_ATTENTION` | termainder's own sound (`Ping` if not installed) | Sound for "Claude Code needs you". |
 | `TERMAINDER_SOUND` | unset | One sound for every event. A per-event variable above still wins. |
+| `TERMAINDER_REMIND_MINUTES` | unset | How long before something that needs you is raised again. Used by the menu bar app, which is not built yet. |
+| `TERMAINDER_WORKERS` | unset | Extra program names that `termainder status` shows as workers, in addition to `queue:work`, `sidekiq`, `celery`, `horizon` and `resque`. |
+| `TERMAINDER_AGENTS` | unset | Extra program names that `termainder status` shows as agents, in addition to `claude`, `codex`, `gemini`, `aider`, `opencode`, `cursor-agent` and `copilot`. |
 | `TERMAINDER_BACKEND` | `osascript` | `osascript` (built in) or `terminal-notifier` (`brew install terminal-notifier`). |
 
 A sound variable set to an empty value means silent: `export TERMAINDER_SOUND_DONE=`.

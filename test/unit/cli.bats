@@ -2,6 +2,7 @@
 # CLI subcommands run for real, with macOS tools stubbed on PATH.
 
 setup() {
+  export TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/no-config"  # never read a real config file
   export TERMAINDER_SOUND_DIR="$BATS_TEST_TMPDIR/sounds"  # never read the real ~/Library/Sounds
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   TERMAINDER="$ROOT/bin/termainder"
@@ -224,4 +225,38 @@ $long"
   TERMAINDER_SOUND_DONE= run "$TERMAINDER" notify "x"
   grep -qx '✅ Finished' "$CALLS"
   ! grep -q 'sound name' "$CALLS"
+}
+
+# --- the config file ---------------------------------------------------------
+
+@test "notify uses settings from the config file" {
+  printf 'TERMAINDER_SOUND_DONE=Hero\n' > "$BATS_TEST_TMPDIR/cfg"; chmod 600 "$BATS_TEST_TMPDIR/cfg"
+  TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/cfg" run "$TERMAINDER" notify "x"
+  grep -qx Hero "$CALLS"
+}
+
+@test "an environment variable beats the config file" {
+  printf 'TERMAINDER_SOUND_DONE=Hero\n' > "$BATS_TEST_TMPDIR/cfg"; chmod 600 "$BATS_TEST_TMPDIR/cfg"
+  TERMAINDER_SOUND_DONE=Basso TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/cfg" run "$TERMAINDER" notify "x"
+  grep -qx Basso "$CALLS"
+  ! grep -qx Hero "$CALLS"
+}
+
+@test "doctor says when there is no config file" {
+  run "$TERMAINDER" doctor
+  [[ "$output" == *"no config file"* ]]
+}
+
+@test "doctor shows the config file in use" {
+  printf 'TERMAINDER_THRESHOLD=5\n' > "$BATS_TEST_TMPDIR/cfg"; chmod 600 "$BATS_TEST_TMPDIR/cfg"
+  TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/cfg" run "$TERMAINDER" doctor
+  [[ "$output" == *"config"*"$BATS_TEST_TMPDIR/cfg"* ]]
+  [[ "$output" != *"ignored"* ]]
+}
+
+@test "doctor warns that a config file others can write is being ignored, and how to fix it" {
+  printf 'TERMAINDER_THRESHOLD=5\n' > "$BATS_TEST_TMPDIR/cfg"; chmod 666 "$BATS_TEST_TMPDIR/cfg"
+  TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/cfg" run "$TERMAINDER" doctor
+  [[ "$output" == *ignored* ]]
+  [[ "$output" == *"chmod 600"* ]]
 }

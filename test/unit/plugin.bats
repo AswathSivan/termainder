@@ -2,6 +2,7 @@
 # Integration tests: the real plugin runs in zsh with stubbed macOS tools.
 
 setup() {
+  export TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/no-config"  # never read a real config file
   export TERMAINDER_SOUND_DIR="$BATS_TEST_TMPDIR/sounds"  # never read the real ~/Library/Sounds
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   PLUGIN="$ROOT/plugin/termainder.plugin.zsh"
@@ -141,4 +142,38 @@ run_hooks() {
 @test "TERMAINDER_SHOW_COMMAND=1 shows the full command in the banner" {
   TERMAINDER_SHOW_COMMAND=1 TERMAINDER_THRESHOLD=0 run_hooks 0 "make build"
   grep -qE '^make build · [0-9]+s$' "$CALLS"
+}
+
+# --- the config file -----------------------------------------------------------
+
+@test "settings from the config file apply, and an edit reaches a shell that is already running" {
+  export TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/cfg"
+  printf 'TERMAINDER_THRESHOLD=100\n' > "$TERMAINDER_CONFIG"; chmod 600 "$TERMAINDER_CONFIG"; touch -t 202601010000 "$TERMAINDER_CONFIG"
+  run zsh -f -c '
+    source "$1"
+    cycle() {
+      unset _termainder_pid
+      for f in $preexec_functions; do $f "make build"; done
+      for f in $precmd_functions; do $f; done
+      [[ -n $_termainder_pid ]] && while kill -0 "$_termainder_pid" 2>/dev/null; do sleep 0.05; done
+    }
+    cycle                                              # threshold 100: no notification
+    printf "TERMAINDER_THRESHOLD=0\n" > "$2"; touch -t 202601010001 "$2"
+    cycle                                              # the edit applies: a notification
+  ' _ "$PLUGIN" "$TERMAINDER_CONFIG"
+  [ "$(grep -c '✅ Finished' "$CALLS")" -eq 1 ]
+}
+
+@test "a config file others can write is ignored by the plugin too" {
+  export TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/cfg"
+  printf 'TERMAINDER_THRESHOLD=0\n' > "$TERMAINDER_CONFIG"; chmod 666 "$TERMAINDER_CONFIG"
+  run_hooks 0 "make build"
+  [ ! -e "$CALLS" ]
+}
+
+@test "config settings are loaded as soon as the shell starts, before any command runs" {
+  export TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/cfg"
+  printf 'TERMAINDER_THRESHOLD=77\n' > "$TERMAINDER_CONFIG"; chmod 600 "$TERMAINDER_CONFIG"
+  run zsh -f -c 'source "$1"; echo "$TERMAINDER_THRESHOLD"' _ "$PLUGIN"
+  [ "$output" = 77 ]
 }

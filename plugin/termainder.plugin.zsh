@@ -5,8 +5,11 @@ _termainder_root="${${(%):-%x}:A:h:h}"
 source "$_termainder_root/lib/decision.zsh"
 source "$_termainder_root/lib/focus.zsh"
 source "$_termainder_root/lib/notify.zsh"
+source "$_termainder_root/lib/config.zsh"
 
 zmodload zsh/datetime
+zmodload -F zsh/stat b:zstat 2>/dev/null   # for config_refresh: a stat with no extra process
+config_load
 
 _termainder_preexec() {
   _termainder_cmd="$1"
@@ -17,6 +20,7 @@ _termainder_preexec() {
 _termainder_precmd() {
   local code=$?
   [[ -n "$_termainder_start" ]] || return 0
+  config_refresh   # pick up an edited config file
   local cmd="$_termainder_cmd" duration=$(( EPOCHSECONDS - _termainder_start ))
   local event=done; [[ "$code" == 0 ]] || event=fail
   unset _termainder_start _termainder_cmd
