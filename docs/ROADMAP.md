@@ -114,6 +114,9 @@ These apply to every phase. The goal is a product that feels calm, modern and na
 - [ ] **Safe `termainder stop`.** Acts only on processes termainder recorded. Checks the process is still the same command (PIDs get reused) before sending anything. Sends Ctrl-C first and offers a force kill only as a second step.
 - [ ] **Redaction.** Hide secret-looking parts of command lines (tokens, passwords, `Authorization` headers) before anything is stored or shown.
 - [ ] **Agent registry.** A list of known coding agents by process name (`claude`, `codex`, `gemini`, `aider`, `opencode`, `cursor-agent`, `copilot` and others) so the scanner shows them under **Agents**, and notices when one ends, with no hook installed. The list is easy to extend. See [INTEGRATIONS.md](INTEGRATIONS.md).
+- [ ] **Per-process details.** For every session: CPU and memory (from `ps`), the working folder and project name, and which terminal app it is in. Shown in the expanded row of the window.
+- [ ] **Who holds this port.** A reliable `lsof` lookup, shown beside each listening port. (The window's "could not start" card is only a guess; see the spec.)
+- [ ] **Shared config file.** Settings live in a small file that the shell code and the app both read, so the window can change them. Environment variables still override it.
 - [ ] **Event notifications from the scan.** Notify when a tracked long-running process disappears (a server crashed, an agent finished), even in terminals without the hook.
 
 **Done when:** on your Mac, `status` correctly shows at least three terminals including a VS Code terminal and a Claude session, `stop` ends a test process and refuses to touch a stale PID, and the scan's CPU use is measured and written down.
@@ -140,7 +143,8 @@ These apply to every phase. The goal is a product that feels calm, modern and na
 
 **Goal:** a menu bar window, like a small control panel, that shows and manages everything from Phase 2.
 
-- [ ] **Design first.** A clickable mock-up of the window, in light and dark, reviewed by you before any Swift is written. It follows the principles in "Look, sound and brand". Our own look and our own icon (we do not copy other apps).
+- [x] **Design first.** Approved 2026-12-16: the mock-up is [design/window-mockup.html](design/window-mockup.html), and the data it needs is in [design/WINDOW_SPEC.md](design/WINDOW_SPEC.md). A clickable mock-up of the window, in light and dark, reviewed by you before any Swift is written. It follows the principles in "Look, sound and brand". Our own look and our own icon (we do not copy other apps).
+- [ ] **Window features, as approved in the mock-up.** Menu bar item with **Counts** as the default (Icon and Text are options) and a status-aware icon (spins while something runs, amber when something needs you, red after a failure). Row detail with the redacted command, folder, PID, CPU and memory. Bulk actions (Stop all servers, Clear finished). Group by state or by project. Mute presets (1 hour, until tomorrow, until turned back on). Re-remind when something needs you. A **settings page inside the window**: notifications, sounds, reminders, menu bar, connected tools, open at login, uninstall. Port helper: the lookup is reliable, the "could not start" card is a heuristic and is worded as "possible". **Keyboard navigation is left out of v0.4 on purpose.**
 - [ ] **Branded notifications.** The app sends its own notifications with the termainder icon and Jump and Stop buttons, grouped per terminal. We must first confirm that a locally built app can send them without a paid signing account.
 - [ ] **App icon and menu bar icon** from the logo: the full-color icon, and a single-color template version for the menu bar.
 - [ ] **Read-only window.** A SwiftUI menu bar popover that shows the live groups using `termainder status --json`. One small icon with a count, so it does not get lost in a crowded menu bar or behind the notch.
@@ -169,6 +173,7 @@ These apply to every phase. The goal is a product that feels calm, modern and na
 - Show or kill *every process on the Mac*. That is a different product (Activity Monitor), and a kill button on arbitrary processes is dangerous.
 - See inside remote machines, or GUI apps that do not run in a terminal.
 - Collect any data. No network calls and no telemetry, ever. This will be written in `SECURITY.md`.
+- Read what a terminal prints. macOS does not allow one program to read another terminal's output, so anything that needs it (such as why a command failed) is a guess at best.
 
 ## Open source and legal checklist
 
