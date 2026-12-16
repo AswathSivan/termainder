@@ -15,6 +15,7 @@ bin/termainder                CLI entry: test, doctor, notify, --version
 lib/decision.zsh              PURE: should we notify?
 lib/focus.zsh                 frontmost app / tty detection, one adapter per terminal
 lib/config.zsh                settings from the config file (read as data, validated), env vars win
+lib/redact.awk                PURE: hides secret-looking parts of a command line (see docs/REDACTION.md)
 lib/scan.zsh                  the scanner: runs ps and lsof, finds the project, runs the pipeline
 lib/scan.awk                  PURE: classifies processes into sessions (agent, server, running, idle)
 lib/render.awk                PURE: sessions into a table or JSON
