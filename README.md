@@ -132,7 +132,7 @@ This removes the `~/.zshrc` line, the `termainder` link and termainder's three s
 
 ## FAQ
 
-**Is it only for Claude Code?** No. The plugin notifies for any command you run in zsh, and `termainder notify` lets any tool or script raise a notification. Claude Code is one ready-made integration.
+**Is it only for Claude Code?** No. The plugin notifies for any command you run in zsh, and `termainder notify` lets any tool or script raise a notification. Claude Code is the one ready-made integration so far. How other coding agents (Codex CLI, Gemini CLI, GitHub Copilot CLI, Aider and more) can connect is planned in [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md); none of those is verified yet.
 
 **Does it work in the VS Code terminal?** Yes. VS Code does not tell other programs which terminal pane is in front, so termainder always notifies there (unless you set `TERMAINDER_FOCUS=app`).
 

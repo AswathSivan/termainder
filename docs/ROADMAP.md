@@ -11,7 +11,7 @@ Every phase is built test-first (red, green, refactor); see [CLAUDE.md](../CLAUD
 | 0 | | Notifier core | Done. A notification when a zsh command or Claude Code response finishes and you are away. | done |
 | 1 | v0.1.0 | Reliable notifier | Our own sounds, safer banners, the logo, complete docs, a first public release. | done (released 2026-12-16) |
 | 2 | v0.2 | See everything | The engine: finds everything running in every terminal, with `termainder status` and a safe `stop`. No window yet. | 2 to 3 weeks |
-| 3 | v0.3 | Easy install | `brew install termainder` and one `termainder setup` command, with an undo. | 1 to 2 weeks |
+| 3 | v0.3 | Easy install | `brew install termainder` and one `termainder setup` command, with an undo. Includes ready-made integrations for other coding agents (Codex, Gemini CLI, Copilot CLI, Aider). | 2 to 3 weeks |
 | 4 | v0.4 | The app | The menu bar window: live list, Stop, Jump to the tab, settings. | 4 to 8 weeks |
 | 5 | v0.5 | More of the Mac | bash and fish, tmux and ssh, more terminals, Docker. | open ended |
 
@@ -38,6 +38,16 @@ The scan answers "what is running now". The hook answers "how did it end". Toget
 - **Finished**: results, with a clear mark for failures.
 
 We checked on a real Mac that the scan sees dev servers, Claude sessions and idle shells across several terminals, without extra permissions. We have not measured its CPU cost yet.
+
+## Integrations: any tool, not just one
+
+termainder is for everything that runs in a terminal, including the many coding agents (Claude Code, Codex CLI, Gemini CLI, GitHub Copilot CLI, Aider, opencode, Cursor and more). They all have some way to run a command when they finish or need you, but each one configures it differently and passes different data. So there are three ways in:
+
+1. **`termainder notify`**, the universal entry point (built).
+2. **Adapters**, one small script per tool that reads the tool's data and calls the shared engine. Claude Code is the only one built so far.
+3. **The process scanner**, which recognises known agents by name and shows them under **Agents** with no hook at all (Phase 2).
+
+The full research, with how sure we are about each tool and the rules for adding one, is in [INTEGRATIONS.md](INTEGRATIONS.md). Every adapter is tested against fixtures from the tool's official documentation and then checked live in the real tool before it is called verified.
 
 ## Look, sound and brand
 
@@ -103,6 +113,7 @@ These apply to every phase. The goal is a product that feels calm, modern and na
 - [ ] **`termainder status`** with a readable table and `--json` (the app will use the JSON).
 - [ ] **Safe `termainder stop`.** Acts only on processes termainder recorded. Checks the process is still the same command (PIDs get reused) before sending anything. Sends Ctrl-C first and offers a force kill only as a second step.
 - [ ] **Redaction.** Hide secret-looking parts of command lines (tokens, passwords, `Authorization` headers) before anything is stored or shown.
+- [ ] **Agent registry.** A list of known coding agents by process name (`claude`, `codex`, `gemini`, `aider`, `opencode`, `cursor-agent`, `copilot` and others) so the scanner shows them under **Agents**, and notices when one ends, with no hook installed. The list is easy to extend. See [INTEGRATIONS.md](INTEGRATIONS.md).
 - [ ] **Event notifications from the scan.** Notify when a tracked long-running process disappears (a server crashed, an agent finished), even in terminals without the hook.
 
 **Done when:** on your Mac, `status` correctly shows at least three terminals including a VS Code terminal and a Claude session, `stop` ends a test process and refuses to touch a stale PID, and the scan's CPU use is measured and written down.
@@ -116,10 +127,12 @@ These apply to every phase. The goal is a product that feels calm, modern and na
 - [ ] **`termainder setup`.** Shows each change before making it, and keeps backups. It adds the zsh line, merges the Claude Code hooks into `~/.claude/settings.json` without disturbing your other settings (using only tools that ship with macOS), sends a test notification, and explains any macOS permission that blocks it.
 - [ ] **`termainder setup --undo`** removes exactly what setup added.
 - [ ] **Homebrew formula in our own tap.** `brew tap AswathSivan/termainder` then `brew install termainder`. It builds from source on the user's Mac, so it needs no paid Apple account and shows no "unidentified developer" warning.
+- [ ] **Integrations for other agent CLIs.** For each tool in [INTEGRATIONS.md](INTEGRATIONS.md) (Aider, Codex CLI, Gemini CLI, GitHub Copilot CLI): read the official documentation, write the adapter test first from a fixture in that documentation, build the adapter, and mark the tool verified only after a live run. Aider may need only a one-line command and no adapter, to be confirmed against its documentation and a live run.
+- [ ] **`termainder setup` offers each integration.** It asks which tools you use, shows the exact change to that tool's config, keeps a backup, and `--undo` removes it. A tool that is not installed is skipped.
 - [ ] **Bigger `doctor`.** Checks every part of the setup and prints the fix for anything wrong.
 - [ ] **Test on a clean Mac** (a fresh user account or a free macOS virtual machine).
 
-**Done when:** on a clean macOS account, two commands give a working setup in under five minutes, and `--undo` leaves no trace.
+**Done when:** on a clean macOS account, two commands give a working setup in under five minutes, and `--undo` leaves no trace. Each supported agent CLI has an adapter with passing tests, and has been checked live in the real tool, or is clearly marked unverified.
 
 **Why not a downloadable app:** a download with no warning needs Apple's paid developer account ($99 a year). We chose the free route. If the project is ever funded, a signed download can be added.
 
@@ -148,6 +161,7 @@ These apply to every phase. The goal is a product that feels calm, modern and na
 - [ ] tmux and ssh awareness (today we would only see "tmux" or "ssh", not the jobs inside).
 - [ ] Jump to the exact tab in more terminals.
 - [ ] Docker containers.
+- [ ] More agent CLIs (opencode, Cursor and others), each added only after its official documentation is read. An adapter template and a short guide so contributors can add a tool.
 - [ ] A signed, downloadable app, only if funding ever pays for the Apple account.
 
 ## What we will not do
