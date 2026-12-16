@@ -2,7 +2,7 @@
 # termainder: notify when a terminal command finishes and you are away.
 set -euo pipefail
 
-readonly VERSION="0.0.0"
+readonly VERSION="0.1.0"
 
 # Resolve symlinks so lib/ is found when installed as a link on PATH.
 src="${BASH_SOURCE[0]}"
