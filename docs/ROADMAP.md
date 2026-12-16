@@ -116,12 +116,12 @@ These apply to every phase. The goal is a product that feels calm, modern and na
 - [ ] **Agent registry.** A list of known coding agents by process name (`claude`, `codex`, `gemini`, `aider`, `opencode`, `cursor-agent`, `copilot` and others) so the scanner shows them under **Agents**, and notices when one ends, with no hook installed. The list is easy to extend. See [INTEGRATIONS.md](INTEGRATIONS.md).
 - [ ] **Per-process details.** For every session: CPU and memory (from `ps`), the working folder and project name, and which terminal app it is in. Shown in the expanded row of the window.
 - [ ] **Who holds this port.** A reliable `lsof` lookup, shown beside each listening port. (The window's "could not start" card is only a guess; see the spec.)
-- [ ] **Shared config file.** Settings live in a small file that the shell code and the app both read, so the window can change them. Environment variables still override it.
+- [ ] **Shared config file.** Settings live in `${XDG_CONFIG_HOME:-~/.config}/termainder/config`, which the shell code and the app both read, so the window can change them. Precedence: environment variable, then config file, then default. The shell reads it **as data, never `source`d**, accepts only known keys and validates values, and ignores a file that others can write. Sessions and history are kept separately in `~/Library/Application Support/termainder/`.
 - [ ] **Event notifications from the scan.** Notify when a tracked long-running process disappears (a server crashed, an agent finished), even in terminals without the hook.
 
 **Done when:** on your Mac, `status` correctly shows at least three terminals including a VS Code terminal and a Claude session, `stop` ends a test process and refuses to touch a stale PID, and the scan's CPU use is measured and written down.
 
-**Decisions for you:** what counts as a "server or worker" by default (port-listening only, or also anything running longer than N minutes).
+**Decided:** the seven design questions are settled; see [Decisions](design/WINDOW_SPEC.md#decisions). A server is anything listening on a port, a worker matches a short default list or is pinned by the user, and there is no time-based rule.
 
 ## Phase 3: Easy install (v0.3)
 

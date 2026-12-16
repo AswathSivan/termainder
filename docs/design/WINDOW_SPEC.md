@@ -132,17 +132,29 @@ The settings page edits the same options the shell code already reads from envir
 | Connected tools | managed by `termainder setup` | Each change keeps a backup and has an undo. |
 | Open at login | app only | The macOS login item. |
 
-**The problem:** environment variables are set in `~/.zshrc`, and a window cannot safely edit that. The plan is a **small shared config file** in `~/Library/Application Support/termainder/`, in `KEY=value` form with the same names, that both the shell code and the app read. Environment variables would still override it. See the open questions.
+**The problem:** environment variables are set in `~/.zshrc`, and a window cannot safely edit that. The decision is a **small shared config file**, described under [Decisions](#decisions).
 
-## Open questions
+## Decisions
 
-1. **What is a "server or worker"?** Only things listening on a port, or also anything that has run in the background longer than some number of minutes (this catches queue workers, which have no port, and a long Claude session too)?
-2. **What is the project name?** The git repository name, the folder name, or the folder name unless a repository is found?
-3. **Config file:** is the location and format above right, and how do running shells notice a change (re-read when the file's modification time changes, or only at shell start)?
-4. **Port conflicts:** ship the reliable "who holds this port" lookup first, and add the "possible conflict" guess later, or not at all?
-5. **Scan frequency:** how often to scan while the window is open, and how rarely while it is closed. The CPU cost is not measured yet, and Phase 2's "done when" requires measuring it.
-6. **Finished history:** how many entries and for how long are kept, given that commands can contain secrets?
-7. **No hook installed:** the window works from the scanner alone, but with no exit codes. Is that acceptable as the default for a user who has not run setup?
+Decided on 2026-12-16 by the project owner, who chose to follow common industry practice and the recommended defaults. Each decision says why. Anything marked "measure" is a starting value that Phase 2 must check.
+
+| # | Question | Decision | Why |
+|---|---|---|---|
+| 1 | What is a "server or worker"? | A **server** is any process listening on a TCP port. A **worker** is a process matching a small default list (`queue:work`, `sidekiq`, `celery`, `horizon`, `resque`), and the user can **pin** any row as a worker. **No rule based on how long it has run.** | A time rule would file a long `make build` or a two-day agent session as a worker. A port and a visible list are predictable and can be explained to the user. |
+| 2 | How is the project named? | The **git repository name** of the working folder, otherwise the folder name. | It matches how people name their work, and it is cheap to compute. |
+| 3 | Where do settings and state live? | **Config:** `${XDG_CONFIG_HOME:-$HOME/.config}/termainder/config`, plain `KEY=value` lines using the existing option names. **State** (sessions, finished history): `~/Library/Application Support/termainder/`. Precedence, highest first: **environment variable, then config file, then built-in default.** | Separating human-editable config from app-managed state is the standard practice. `~/.config` is where command-line tools such as `git` keep config, and Application Support is Apple's place for app data. The window edits the config file instead of touching `~/.zshrc`. |
+| 4 | Port conflicts | Ship the reliable **"who holds this port" lookup** first. The automatic "could not start" card stays a later, optional guess, always worded "possible". | The lookup is a plain `lsof` fact. The card has to guess from a failed command because we cannot read terminal output. |
+| 5 | Scan frequency | Every **2 s** while the window is open, every **10 s** while it is closed and something is running, every **30 s** when everything is idle. Use **timer tolerance** so macOS can batch wake-ups, and **pause while the screen is locked or the Mac sleeps.** Measure the cost. | Polling is the main running cost. Adaptive polling, tolerance and pausing are the standard ways to keep a menu bar app light. |
+| 6 | Finished history | Keep the **last 50 entries or 24 hours, whichever is less.** Store the **redacted** command. Files are readable only by the user (mode 0600). A **Clear history** button. | Commands can hold secrets, so keep little, for a short time, and redact before storing. |
+| 7 | No zsh hook installed | The window works from the **scanner alone**, showing "ended" with no exit code. `termainder setup` offers the hook. | The product degrades gracefully instead of needing a full setup to be useful. |
+
+### Rules that come with these decisions
+
+- **The config file is read as data, never `source`d.** Sourcing a file runs whatever it contains, so the shell code reads it line by line, accepts only known keys, and validates each value (for example a threshold must be digits). Anything else is ignored.
+- **The config file must not be group- or world-writable.** If it is, termainder ignores it and says so in `termainder doctor`.
+- **Running shells pick up a change when the file's modification time changes.** The check is one `stat` per command, which is cheap.
+- **A new option, `TERMAINDER_REMIND_MINUTES`,** carries the re-remind setting.
+- **Idle polling is event-light.** Nothing runs between scans, and a scan never starts while the window is closed and nothing is running.
 
 ## Not in the first version
 

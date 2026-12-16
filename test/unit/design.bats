@@ -42,3 +42,17 @@ setup() {
 @test "the data spec is linked from the roadmap" {
   grep -q 'design/WINDOW_SPEC.md' "$ROOT/docs/ROADMAP.md"
 }
+
+@test "the data spec records decisions, and no open questions remain" {
+  grep -q '^## Decisions' "$SPEC"
+  ! grep -q '^## Open questions' "$SPEC"
+}
+
+@test "the data spec says the config file is read as data and never sourced" {
+  grep -qi 'never `source`' "$SPEC"
+}
+
+@test "the data spec separates config from state" {
+  grep -q 'XDG_CONFIG_HOME' "$SPEC"
+  grep -q 'Application Support' "$SPEC"
+}
