@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- `termainder status` no longer lists itself as a running command.
+
+### Changed
+
+- A command you end yourself with Ctrl-C (exit 130) no longer raises a "Failed" notification. A kill from outside (exit 143 or 137) still does.
+
 ### Added
 
 - **`termainder stop <pid>`** ends one process that `termainder status` shows, with Ctrl-C by default and `--force` (TERM, then KILL). It refuses anything not currently tracked, idle shells, pid 1, other users' processes, itself and its own shell or terminal; it asks first (or needs `--yes`); it re-checks the start time before signalling; and it never escalates on its own.

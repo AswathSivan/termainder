@@ -267,3 +267,12 @@ port_rows() { { scan_tag_ps < "$FIX/ps.txt"; scan_tag_ports < "$FIX/lsof_ports.t
   [ "$(printf '%s\n' "$out" | awk -F'\t' '$5==632{print $13}')" = 631 ]
   [ "$(printf '%s\n' "$out" | awk -F'\t' '$5==652{print $13}')" = 651 ]
 }
+
+@test "the scan leaves out the process group that is running it" {
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  printf '#!/bin/sh\nprintf "  7001 1 7001 7001 ttys050 S+ 00:10 0.0 1000 sleep 300\\n  %%s 1 %%s %%s ttys051 S+ 00:00 0.0 1000 bash termainder status\\n"  "$PPID_" "$PPID_" "$PPID_"\n' > "$BATS_TEST_TMPDIR/bin/ps"
+  chmod +x "$BATS_TEST_TMPDIR/bin/ps"
+  PPID_=$$ PATH="$BATS_TEST_TMPDIR/bin:$PATH" run scan_collect
+  [[ "$output" == *"sleep 300"* ]]
+  [[ "$output" != *"termainder status"* ]]
+}

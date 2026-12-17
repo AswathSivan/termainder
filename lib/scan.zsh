@@ -36,7 +36,8 @@ project_of() {
 scan_collect() {
   local psout
   psout="$(ps -axo pid=,ppid=,pgid=,tpgid=,tty=,stat=,etime=,%cpu=,rss=,command=)" || return 1
-  printf '%s\n' "$psout" | scan_tag_ps
+  # Leave out our own process group, so `termainder status` never lists itself.
+  printf '%s\n' "$psout" | awk -v me="$$" '{ l[NR] = $0; if ($1 == me) g = $3 } END { for (i = 1; i <= NR; i++) { split(l[i], f, " "); if (g == "" || f[3] != g) print l[i] } }' | scan_tag_ps
   { lsof -nP -iTCP -sTCP:LISTEN -a -u "$(id -un)" -Fpn 2>/dev/null || true; } | scan_tag_ports
 }
 

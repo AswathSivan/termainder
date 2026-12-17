@@ -93,3 +93,15 @@ setup() {
   [ "$status" -eq 1 ]
   [ -z "$output" ]
 }
+
+@test "stays quiet when you ended it yourself with Ctrl-C (exit 130)" {
+  run should_notify 30 130 "make build" 0
+  [ "$status" -eq 1 ]
+}
+
+@test "still notifies for a kill from outside (exit 143 or 137)" {
+  run should_notify 30 143 "make build" 0
+  [ "$status" -eq 0 ]
+  run should_notify 30 137 "make build" 0
+  [ "$status" -eq 0 ]
+}
