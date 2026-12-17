@@ -17,6 +17,8 @@ lib/focus.zsh                 frontmost app / tty detection, one adapter per ter
 lib/config.zsh                settings from the config file (read as data, validated), env vars win
 lib/redact.awk                PURE: hides secret-looking parts of a command line (see docs/REDACTION.md)
 lib/history.zsh               a private, bounded file of finished commands (title only, redacted)
+lib/watch.awk                 the watcher's rules: previous state + observations in, notifications + new state out (pure)
+lib/watch.zsh                 the watcher loop: lock, liveness checks, full scans, banners
 lib/scan.zsh                  the scanner: runs ps and lsof, finds the project, runs the pipeline
 lib/scan.awk                  PURE: classifies processes into sessions (agent, server, running, idle)
 lib/render.awk                PURE: sessions into a table or JSON

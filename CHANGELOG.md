@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **`termainder watch`** notices when a tracked agent, server, worker or long command has ended, in any terminal and shell, and sends a `Stopped` notification. Closing a tab, a server restarting within 10 seconds and a command the zsh plugin already reported are silent; bursts are grouped and capped at 5 a minute; after a sleep it relearns quietly. One instance at a time (lock file), clean `SIGTERM`.
 - **`termainder port <number>`** says which process holds a TCP port, what started it, where it runs and its project, including processes that are not in a terminal. Exit code 0 when in use, 1 when free, 2 for bad input; `--json` for tools. If nothing of yours holds the port but something accepts connections, it says so instead of reporting the port free.
 - **Finished commands in `termainder status`.** The zsh plugin keeps a short private history (the last 50 entries or 24 hours) of commands that ran long enough to matter, with exit code and duration. Only the row title is stored, never the full command line, and it is redacted first. The folder is `0700` and the file `0600`. `TERMAINDER_HISTORY=0` turns it off, `termainder history clear` empties it, and `termainder doctor` reports it.
 - Best-effort **redaction** of secret-looking parts of a command line (see `docs/REDACTION.md`).

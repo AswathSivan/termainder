@@ -97,6 +97,29 @@ It lists what is running in every terminal on this Mac, including editor termina
 
 This is new and not released yet. Not shown yet: whether an agent is waiting for you, and stopping a process. The title is the program plus up to two plain words, and it stops at the first flag, assignment, credential or URL, so the value of a flag never appears. A secret typed as a bare word right after the program (`mycli login hunter2`) is not recognised and can appear in it.
 
+### Get told when something ends (`termainder watch`)
+
+```sh
+termainder watch
+```
+
+Run it in a tab and leave it. It notices when an agent, a dev server, a queue worker or a long command you were running has gone, in **any terminal and any shell**, with no hook. It is the way to cover bash, fish and terminals where the zsh plugin is not loaded. (Starting it at login is planned for `termainder setup`.)
+
+What you get, and what you do not:
+
+- **"Stopped", not "finished" or "crashed".** A scan can see that a process is gone but not its exit code, so the banner says `Stopped`. An agent or command gets the done sound; a server or worker gets the attention sound.
+- **Closing a tab is silent.** If the shell the command ran in is gone too, you closed the window, and nothing is sent.
+- **A server that restarts itself is silent** if it is back within about 10 seconds (nodemon, a file watcher).
+- **No duplicates with the zsh plugin.** If the plugin already reported that command in that terminal, `watch` stays quiet.
+- **Never a storm.** Several endings in one scan become one notification, and at most 5 are sent a minute.
+- **After the Mac sleeps it relearns quietly** instead of reporting what changed meanwhile.
+- **Same away rule as everywhere:** no banner for a terminal you are looking at (Terminal.app and iTerm2).
+- **Only things up for at least `TERMAINDER_THRESHOLD` seconds** (and not in `TERMAINDER_IGNORE`) are tracked.
+
+It costs almost nothing: a quiet cycle only asks "is this process still alive?", and the full scan (`ps` and `lsof`) runs every 30 seconds, or each cycle while something waits out its 10 second grace period. Only one watcher runs at a time, and Ctrl-C or `SIGTERM` stops it cleanly. It keeps nothing on disk except a lock file, so after a restart it simply relearns. Log lines go to standard error and contain only titles.
+
+Limits: a process id reused by something new is caught by comparing start times, but a zombie (exited, not yet collected) counts as alive for a moment. `watch` does not know why something stopped.
+
 ### Who is using a port
 
 ```sh

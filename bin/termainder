@@ -94,6 +94,23 @@ port_cmd() {
   [[ -n "$rows" || "$hidden" == 1 ]]
 }
 
+# watch: tell me when something I was running has ended, in any terminal. Runs until stopped.
+watch_cmd() {
+  local interval=2 cycles=0 usage="usage: termainder watch [--interval <seconds>]"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --interval) [[ "${2:-}" =~ ^[0-9]+$ ]] || { echo "$usage" >&2; exit 2; }; interval="$2"; shift 2 ;;
+      --cycles) [[ "${2:-}" =~ ^[0-9]+$ ]] || { echo "$usage" >&2; exit 2; }; cycles="$2"; shift 2 ;;
+      *) echo "$usage" >&2; exit 2 ;;
+    esac
+  done
+  for lib in decision focus notify scan redact watch; do
+    # shellcheck source=/dev/null
+    source "$root/lib/$lib.zsh"
+  done
+  watch_run "$root/lib" "$interval" "$cycles"
+}
+
 usage_notify() {
   echo "usage: termainder notify [--event done|fail|attention] [--title TITLE] [--always] [--] MESSAGE..." >&2
   exit 2
@@ -174,6 +191,10 @@ case "${1:-}" in
   port)
     shift
     port_cmd "$@"
+    ;;
+  watch)
+    shift
+    watch_cmd "$@"
     ;;
   *)
     echo "termainder: unknown command '${1:-}'" >&2

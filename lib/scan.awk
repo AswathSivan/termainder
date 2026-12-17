@@ -98,7 +98,7 @@ function port_report(   i, p, t, tty, app, ld, ldt) {
 }
 
 function emit(rank, group, kind, tty, pid, ttl, app, el, cpu, mem, ports, agent) {
-  printf "%d\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%.1f\t%d\t%s\t%s\n", rank, group, dash(kind), tty, pid, ttl, app, el, cpu, int(mem / 1024 + 0.5), dash(ports), dash(agent)
+  printf "%d\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%.1f\t%d\t%s\t%s\t%s\n", rank, group, dash(kind), tty, pid, ttl, app, el, cpu, int(mem / 1024 + 0.5), dash(ports), dash(agent), PP[pid]
 }
 
 BEGIN {

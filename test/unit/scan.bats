@@ -260,3 +260,10 @@ port_rows() { { scan_tag_ps < "$FIX/ps.txt"; scan_tag_ports < "$FIX/lsof_ports.t
 @test "port mode: a bad port value matches nothing" {
   [ -z "$(port_rows abc)" ]
 }
+
+@test "each row ends with the parent pid of its leader, which the watcher uses to tell a closed tab from an ended command" {
+  out="$(scan_fixture)"
+  [ "$(printf '%s\n' "$out" | awk -F'\t' '$5==612{print NF "|" $13}')" = "13|611" ]
+  [ "$(printf '%s\n' "$out" | awk -F'\t' '$5==632{print $13}')" = 631 ]
+  [ "$(printf '%s\n' "$out" | awk -F'\t' '$5==652{print $13}')" = 651 ]
+}
