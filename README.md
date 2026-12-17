@@ -252,7 +252,7 @@ This removes the `~/.zshrc` line, the `termainder` link and termainder's three s
 
 **Does it work in the VS Code terminal?** Yes. VS Code does not tell other programs which terminal pane is in front, so termainder always notifies there (unless you set `TERMAINDER_FOCUS=app`).
 
-**Does it work with bash or fish?** The automatic plugin needs zsh, so not yet. `termainder notify` works from any shell.
+**Does it work with bash or fish?** The automatic plugin needs zsh. For other shells, run [`termainder watch`](#get-told-when-something-ends-termainder-watch), which notices when a command, server or agent ends in any terminal and shell, and `termainder notify` works from any shell.
 
 **Does it work over ssh or in tmux?** Not yet. You are only notified for commands your local zsh runs.
 

@@ -10,7 +10,7 @@ There are three ways in, from simplest to most automatic.
 
 1. **`termainder notify`.** The universal entry point (see the [README](../README.md#notify-from-anything)). A tool that can run a command can call it. No adapter is needed when the tool passes no data we must read.
 2. **An adapter.** A small script in `integrations/<tool>/` for a tool that hands over data (JSON on stdin, or an argument) when it calls a command. The adapter reads that data, picks an event (`done`, `fail` or `attention`) and a short message, then calls the shared engine. The Claude Code hook is the first adapter.
-3. **The process scanner** (planned for Phase 2). It recognises known agents by process name and lists them under **Agents**, with "finished" detected when the process ends. It needs no hook, so it covers tools that have no hook system.
+3. **The process scanner** (built in Phase 2: `termainder status` and `termainder watch`). It recognises known agents by process name and lists them under **Agents**, and `watch` sends a `Stopped` notification when the process ends. It needs no hook, so it covers tools that have no hook system.
 
 ## Status legend
 
@@ -70,7 +70,7 @@ For tools that pass **data**, a direct call is not enough. Data sent on stdin is
 
 Where this fits in the [roadmap](ROADMAP.md):
 
-- **Phase 2:** the scanner recognises known agents by process name (an agent registry).
+- **Phase 2 (done):** the scanner recognises known agents by process name (an agent registry), and `termainder watch` notifies when one ends, with no hook.
 - **Phase 3:** adapters for the tools above, and `termainder setup` offering to install each one safely, with a backup and an undo.
 - **Phase 5:** opencode, Cursor and any others that are confirmed from official documentation, plus an adapter template for contributors.
 

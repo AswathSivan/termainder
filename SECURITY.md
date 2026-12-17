@@ -16,6 +16,10 @@ You can expect an acknowledgement within a week. Once the issue is fixed, it wil
 
 termainder passes text it does not control (command lines, Claude Code messages) to `osascript` and other tools. The rule is that such text is only ever passed as an argument and is never interpolated into AppleScript or a shell string. A way to break that rule is the kind of report we most want.
 
+## What `termainder stop` can and cannot do
+
+`stop` signals only a process that `termainder status` shows at that moment, that belongs to you and that leads its own process group. It never targets pid 1, itself, or the shell and terminal it runs in. It asks first (or needs `--yes`), checks the start time again just before sending, sends Ctrl-C by default, and escalates only when you add `--force`. The pid is parsed as a number, and no part of it is put in a shell string. See the [README](README.md#stop-something-termainder-stop).
+
 ## What termainder keeps on your Mac
 
 - **A short history of finished commands.** For a command that ran long enough to matter, termainder stores the finish time, duration, exit code, terminal, project, and a **title**: the program plus up to two plain words. The title stops at the first flag, assignment, credential or URL, so the value of a flag is never in it. The full command line is **not** stored.
