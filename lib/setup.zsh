@@ -93,6 +93,7 @@ _setup_diff() {
 }
 
 # setup_run <install folder> <yes: 0|1> <dry run: 0|1>: show what setup would change, ask, back up, apply.
+# Needs history.zsh and notify.zsh.
 setup_run() {
   local root="$1" yes="$2" dry="$3"
   local zshrc="${ZDOTDIR:-$HOME}/.zshrc" settings="$HOME/.claude/settings.json"
@@ -149,4 +150,14 @@ setup_run() {
   if (( ${#sound_todo[@]} )); then mkdir -p "$sounds" && cp "${sound_todo[@]}" "$sounds/"; fi
   backup_prune "$(history_dir)/backups" 5
   echo "Done. Open a new terminal tab to load it."
+  # macOS does not say whether a banner was shown, so success only means osascript did not fail.
+  if send_notification "✅ termainder" "Setup complete. Notifications are working." "$(sound_for "done")" > /dev/null 2>&1; then
+    echo "A test banner was sent. If you did not see it, open System Settings > Notifications > Script Editor,"
+    echo "turn on Allow Notifications, set the alert style to Persistent, and check that no Focus mode is on."
+  else
+    echo "termainder: could not send the test banner. macOS may be blocking it."
+    echo "Open System Settings > Notifications > Script Editor and allow notifications (the entry appears after"
+    echo "the first banner), then run 'termainder test'. If macOS asks to let osascript control Terminal or"
+    echo "iTerm2, allow it."
+  fi
 }

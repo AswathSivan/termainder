@@ -140,6 +140,8 @@ setup_cmd() {
       *) echo "$usage" >&2; exit 2 ;;
     esac
   done
+  # shellcheck source=lib/notify.zsh
+  source "$root/lib/notify.zsh"
   # shellcheck source=lib/setup.zsh
   source "$root/lib/setup.zsh"
   setup_run "$root" "$yes" "$dry"

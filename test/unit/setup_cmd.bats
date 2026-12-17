@@ -13,6 +13,18 @@ setup() {
   mkdir -p "$HOME/.claude"
   echo 'export FOO=bar' > "$HOME/.zshrc"
   echo '{"model":"opus"}' > "$HOME/.claude/settings.json"
+  # A banner is recorded, never shown; the JSON work (osascript -l JavaScript) goes to the real one.
+  STUBS="$BATS_TEST_TMPDIR/stubs"; CALLS="$BATS_TEST_TMPDIR/banners"
+  mkdir -p "$STUBS"
+  cat > "$STUBS/osascript" <<STUB
+#!/bin/sh
+case "\$*" in
+  *"display notification"*) printf '%s\n' "\$@" >> "$CALLS"; [ -f "$BATS_TEST_TMPDIR/banner-fails" ] && { echo "not allowed" >&2; exit 1; }; exit 0 ;;
+esac
+exec /usr/bin/osascript "\$@"
+STUB
+  chmod +x "$STUBS/osascript"
+  PATH="$STUBS:$PATH"
   HOOK="$ROOT/integrations/claude-code/termainder-hook"
   LINE='eval "$(termainder init zsh)"'
 }
@@ -144,4 +156,35 @@ json_get() {
   run "$TERMAINDER" setup --yes
   [[ "$output" == *"already set up"* ]]
   [ "$(cat "$HOME/.claude/settings.json")" = "$before" ]
+}
+
+@test "after applying, one test banner is sent with our own done sound" {
+  run "$TERMAINDER" setup --yes
+  [ "$status" -eq 0 ]
+  grep -qx '✅ termainder' "$CALLS"
+  grep -qx 'termainder-done' "$CALLS"
+  [[ "$output" == *"test banner"* ]]
+  [[ "$output" == *"Script Editor"* ]]
+}
+
+@test "no banner for a dry run, a declined change, or when it is already set up" {
+  "$TERMAINDER" setup --dry-run > /dev/null
+  [ ! -e "$CALLS" ]
+  "$TERMAINDER" setup < /dev/null > /dev/null || true
+  [ ! -e "$CALLS" ]
+  "$TERMAINDER" setup --yes > /dev/null
+  rm "$CALLS"
+  "$TERMAINDER" setup --yes > /dev/null
+  [ ! -e "$CALLS" ]
+}
+
+@test "if macOS blocks the banner, setup still succeeds and says what to check" {
+  touch "$BATS_TEST_TMPDIR/banner-fails"
+  run "$TERMAINDER" setup --yes
+  [ "$status" -eq 0 ]
+  grep -qxF "$LINE" "$HOME/.zshrc"
+  [[ "$output" == *"could not send the test banner"* ]]
+  [[ "$output" == *"System Settings"* ]]
+  [[ "$output" == *"Script Editor"* ]]
+  [[ "$output" == *"termainder test"* ]]
 }
