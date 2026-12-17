@@ -97,3 +97,19 @@ json_get() {
   [ "$status" -eq 0 ]
   [ "$output" = $'{\n  "model": "opus",\n  "hooks": {\n    "Stop": []\n  }\n}' ]
 }
+
+@test "listing prints each of our hooks as event and command, and ignores other tools' hooks" {
+  other='{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/usr/local/bin/other"}]}]}}'
+  run hooks_list "$other"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  merged="$(hooks_merge "$other" "$HOOK")"
+  run hooks_list "$merged"
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf 'UserPromptSubmit\t%s\nStop\t%s\nNotification\t%s' "$HOOK" "$HOOK" "$HOOK")" ]
+}
+
+@test "listing refuses text that is not JSON" {
+  run --separate-stderr hooks_list '{"hooks": '
+  [ "$status" -ne 0 ]
+}

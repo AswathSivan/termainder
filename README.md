@@ -57,7 +57,7 @@ Open a new terminal tab afterwards, because the plugin only loads in new shells.
 ## Check that it works
 
 ```sh
-termainder doctor   # checks the tools termainder needs
+termainder doctor   # checks the tools and the setup, and prints the fix for anything wrong
 termainder test     # sends a test notification with a sound
 ```
 

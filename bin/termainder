@@ -57,6 +57,9 @@ doctor() {
   else
     echo "-        no history yet: $hfile"
   fi
+  # shellcheck source=lib/setup.zsh
+  source "$root/lib/setup.zsh"
+  setup_health
   # macOS offers no scriptable way to read notification permission or style.
   echo "Run 'termainder test' to confirm notifications are allowed."
   echo "Notifications come from Script Editor. In System Settings > Notifications > Script Editor,"

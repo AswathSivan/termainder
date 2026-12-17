@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `termainder doctor` now also checks the setup: the command on `PATH`, the `.zshrc` line (and an older `install.sh` line), the Claude Code hooks (all three events, and that the file they call exists) and the sounds. Each problem is a `warning` with the fix. They do not change the exit code, because the hooks are optional.
 - `install.sh` now links the command and runs `termainder setup` (`--yes` to skip the question). `install.sh --uninstall` runs `setup --undo --yes` and removes the link. It no longer prints the Claude hooks snippet to paste: setup writes it.
 
 ## [0.2.0] - 2026-12-17

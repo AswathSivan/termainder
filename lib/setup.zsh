@@ -78,6 +78,11 @@ hooks_normalize() {
   osascript -l JavaScript "${TERMAINDER_LIB:-${BASH_SOURCE[0]%/*}}/setup_hooks.js" normalize "$1"
 }
 
+# hooks_list <settings.json text>: our hooks as "event<TAB>command" lines, nothing for other tools' hooks.
+hooks_list() {
+  osascript -l JavaScript "${TERMAINDER_LIB:-${BASH_SOURCE[0]%/*}}/setup_hooks.js" list "$1"
+}
+
 # stable_root <install folder>: the folder to write into config files. A Homebrew install lives in a
 # versioned Cellar folder that an upgrade replaces, so use the permanent opt link beside it instead.
 stable_root() {
@@ -192,4 +197,52 @@ setup_run() {
     echo "the first banner), then run 'termainder test'. If macOS asks to let osascript control Terminal or"
     echo "iTerm2, allow it."
   fi
+}
+
+# setup_health: doctor's checks of what setup puts in place, one line each: "ok", "-" (not set up, and
+# that is allowed) or "warning" with the fix. Reads only; never exits non-zero. Shell built-ins only
+# (plus osascript for the JSON), because doctor must still work when the PATH is missing tools.
+setup_health() {
+  local zshrc="${ZDOTDIR:-$HOME}/.zshrc" settings="$HOME/.claude/settings.json"
+  local sounds="${TERMAINDER_SOUND_DIR:-$HOME/Library/Sounds}"
+  local text="" p ev cmd listing missing="" stale="" n=0 e line has_new=0 has_old=0
+  p="$(command -v termainder 2>/dev/null)" || p=""
+  if [[ -n "$p" ]]; then echo "ok       command  $p"
+  else echo "warning  command  termainder is not on your PATH, so the line in .zshrc cannot find it. Fix: run ./install.sh from your clone, or add the folder that holds it to PATH."; fi
+
+  [[ -f "$zshrc" ]] && text="$(<"$zshrc")"
+  while IFS= read -r line; do
+    [[ "$line" == "$_ZSHRC_LINE" ]] && has_new=1
+    [[ "$line" =~ ^source\ \".*/plugin/termainder\.plugin\.zsh\"$ ]] && has_old=1
+  done <<< "$text"
+  if (( has_new )); then echo "ok       zsh      loaded from $zshrc"
+  elif (( has_old )); then
+    echo "warning  zsh      $zshrc has an older termainder line that breaks when the install folder moves. Fix: run 'termainder setup' to replace it."
+  else echo "warning  zsh      termainder is not loaded in new terminals ($zshrc). Fix: run 'termainder setup'."; fi
+
+  if [[ ! -f "$settings" ]]; then
+    echo "-        Claude Code hooks are not set up (optional). Fix: run 'termainder setup'."
+  elif ! command -v osascript > /dev/null 2>&1; then
+    echo "-        Claude Code hooks not checked (osascript is missing)"
+  elif ! listing="$(hooks_list "$(<"$settings")" 2> /dev/null)"; then
+    echo "warning  Claude Code hooks  $settings is not valid JSON, or its hooks have an unexpected shape. Fix it by hand; setup will not change it until it is valid."
+  elif [[ -z "$listing" ]]; then
+    echo "-        Claude Code hooks are not set up (optional). Fix: run 'termainder setup'."
+  else
+    for ev in UserPromptSubmit Stop Notification; do
+      [[ $'\n'"$listing" == *$'\n'"$ev"$'\t'* ]] || missing="$missing${missing:+, }$ev"
+    done
+    while IFS=$'\t' read -r ev cmd; do
+      [[ -x "$cmd" ]] || stale="$stale${stale:+, }$cmd"
+    done <<< "$listing"
+    if [[ -n "$missing" ]]; then echo "warning  Claude Code hooks  missing for: $missing. Fix: run 'termainder setup'."
+    elif [[ -n "$stale" ]]; then echo "warning  Claude Code hooks  point at a file that is not there: $stale. Fix: run 'termainder setup' to update them."
+    else echo "ok       Claude Code hooks  all three events call the hook"; fi
+  fi
+
+  for e in "done" fail attention; do [[ -f "$sounds/termainder-$e.aiff" ]] && n=$((n + 1)); done
+  if (( n == 3 )); then echo "ok       sounds   $sounds"
+  elif (( n == 0 )); then echo "-        sounds   our own sounds are not installed, so system sounds are used. Fix: run 'termainder setup'."
+  else echo "warning  sounds   only $n of 3 termainder sounds are in $sounds. Fix: run 'termainder setup'."; fi
+  return 0
 }
