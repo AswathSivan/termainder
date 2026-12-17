@@ -92,42 +92,62 @@ _setup_diff() {
   diff -u -L "$1 (now)" -L "$1 (after setup)" <(printf '%s' "${old:+$old$'\n'}") <(printf '%s\n' "$new") || true
 }
 
-# setup_run <install folder> <yes: 0|1> <dry run: 0|1>: show what setup would change, ask, back up, apply.
-# Needs history.zsh and notify.zsh.
+# setup_run <install folder> <yes: 0|1> <dry run: 0|1> <undo: 0|1>: show what setup (or its undo) would
+# change, ask, back up, apply. Needs history.zsh and notify.zsh.
 setup_run() {
-  local root="$1" yes="$2" dry="$3"
+  local root="$1" yes="$2" dry="$3" undo="$4"
   local zshrc="${ZDOTDIR:-$HOME}/.zshrc" settings="$HOME/.claude/settings.json"
   local sounds="${TERMAINDER_SOUND_DIR:-$HOME/Library/Sounds}"
-  local hook zold="" sold="" znew snew sbase f answer backup_dir
+  local hook zold="" sold="" znew snew sbase f answer backup_dir verb=setup
   local -a sound_todo=() to_backup=()
   hook="$(stable_root "$root")/integrations/claude-code/termainder-hook"
+  (( undo )) && verb="setup --undo"
 
   [[ -f "$zshrc" ]] && zold="$(cat "$zshrc")"
   [[ -f "$settings" ]] && sold="$(cat "$settings")"
-  znew="$(zshrc_add "$zold")"
-  if ! sbase="$(hooks_normalize "$sold" 2>&1)" || ! snew="$(hooks_merge "$sold" "$hook" 2>&1)"; then
+  if (( undo )); then znew="$(zshrc_remove "$zold")"; else znew="$(zshrc_add "$zold")"; fi
+  if ! sbase="$(hooks_normalize "$sold" 2>&1)"; then
     echo "termainder: $settings cannot be read as settings JSON, so nothing was changed." >&2
-    echo "  ${sbase:-$snew}" >&2
-    echo "  Fix or move that file, then run 'termainder setup' again." >&2
+    echo "  $sbase" >&2
+    echo "  Fix or move that file, then run 'termainder $verb' again." >&2
     return 1
   fi
   [[ -n "$sold" ]] || sbase=""
+  if [[ -z "$sold" ]] && (( undo )); then
+    snew=""
+  elif (( undo )); then
+    snew="$(hooks_unmerge "$sold")"
+  elif ! snew="$(hooks_merge "$sold" "$hook" 2>&1)"; then
+    echo "termainder: $settings cannot be used as it is, so nothing was changed." >&2
+    echo "  $snew" >&2
+    echo "  Fix or move that file, then run 'termainder setup' again." >&2
+    return 1
+  fi
   for f in "$root"/assets/sounds/termainder-*.aiff; do
-    cmp -s "$f" "$sounds/${f##*/}" 2>/dev/null || sound_todo+=("$f")
+    if (( undo )); then [[ -e "$sounds/${f##*/}" ]] && sound_todo+=("$sounds/${f##*/}")
+    else cmp -s "$f" "$sounds/${f##*/}" 2>/dev/null || sound_todo+=("$f"); fi
   done
 
   local zchange=0 schange=0
   [[ "$znew" != "$zold" ]] && zchange=1
   [[ "$snew" != "$sbase" ]] && schange=1
   if (( ! zchange && ! schange && ${#sound_todo[@]} == 0 )); then
-    echo "termainder: already set up. Nothing to change."
+    if (( undo )); then echo "termainder: nothing to undo."; else echo "termainder: already set up. Nothing to change."; fi
     return 0
   fi
 
-  echo "termainder setup will make these changes:"
-  if (( zchange )); then echo; echo "1. Load termainder in new terminals ($zshrc)"; _setup_diff "$zshrc" "$zold" "$znew"; to_backup+=("$zshrc"); fi
-  if (( schange )); then echo; echo "2. Claude Code hooks ($settings)"; _setup_diff "$settings" "$sbase" "$snew"; to_backup+=("$settings"); fi
-  if (( ${#sound_todo[@]} )); then echo; echo "3. Copy ${#sound_todo[@]} sound file(s) to $sounds"; fi
+  echo "termainder $verb will make these changes:"
+  if (( zchange )); then
+    echo; if (( undo )); then echo "1. Stop loading termainder in new terminals ($zshrc)"; else echo "1. Load termainder in new terminals ($zshrc)"; fi
+    _setup_diff "$zshrc" "$zold" "$znew"; to_backup+=("$zshrc")
+  fi
+  if (( schange )); then
+    echo; if (( undo )); then echo "2. Remove termainder's Claude Code hooks ($settings)"; else echo "2. Claude Code hooks ($settings)"; fi
+    _setup_diff "$settings" "$sbase" "$snew"; to_backup+=("$settings")
+  fi
+  if (( ${#sound_todo[@]} )); then
+    echo; if (( undo )); then echo "3. Remove ${#sound_todo[@]} termainder sound file(s) from $sounds"; else echo "3. Copy ${#sound_todo[@]} sound file(s) to $sounds"; fi
+  fi
   echo
 
   if (( dry )); then echo "Dry run. Nothing was changed."; return 0; fi
@@ -147,8 +167,16 @@ setup_run() {
   # Written through the path, not replaced, so a symlinked file stays a symlink.
   if (( zchange )); then mkdir -p "${zshrc%/*}" && printf '%s\n' "$znew" > "$zshrc"; fi
   if (( schange )); then mkdir -p "${settings%/*}" && printf '%s\n' "$snew" > "$settings"; fi
-  if (( ${#sound_todo[@]} )); then mkdir -p "$sounds" && cp "${sound_todo[@]}" "$sounds/"; fi
+  if (( ${#sound_todo[@]} )); then
+    if (( undo )); then rm -f "${sound_todo[@]}"; else mkdir -p "$sounds" && cp "${sound_todo[@]}" "$sounds/"; fi
+  fi
   backup_prune "$(history_dir)/backups" 5
+
+  if (( undo )); then
+    echo "Done. termainder's setup is removed. Open a new terminal tab for it to take effect."
+    echo "The termainder command itself is still installed: remove it with 'brew uninstall termainder' or by deleting its folder."
+    return 0
+  fi
   echo "Done. Open a new terminal tab to load it."
   # macOS does not say whether a banner was shown, so success only means osascript did not fail.
   if send_notification "✅ termainder" "Setup complete. Notifications are working." "$(sound_for "done")" > /dev/null 2>&1; then

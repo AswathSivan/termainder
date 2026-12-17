@@ -188,3 +188,78 @@ json_get() {
   [[ "$output" == *"Script Editor"* ]]
   [[ "$output" == *"termainder test"* ]]
 }
+
+@test "undo puts back what setup changed and leaves the rest of your files alone" {
+  "$TERMAINDER" setup --yes > /dev/null
+  echo "other" > "$TERMAINDER_SOUND_DIR/mine.aiff"
+  run "$TERMAINDER" setup --undo --yes
+  [ "$status" -eq 0 ]
+  [ "$(cat "$HOME/.zshrc")" = 'export FOO=bar' ]
+  s="$(cat "$HOME/.claude/settings.json")"
+  [ "$(json_get "$s" "x.model")" = opus ]
+  [ "$(json_get "$s" "x.hooks === undefined")" = true ]
+  [ ! -e "$TERMAINDER_SOUND_DIR/termainder-done.aiff" ]
+  [ ! -e "$TERMAINDER_SOUND_DIR/termainder-fail.aiff" ]
+  [ ! -e "$TERMAINDER_SOUND_DIR/termainder-attention.aiff" ]
+  [ -e "$TERMAINDER_SOUND_DIR/mine.aiff" ]
+}
+
+@test "undo leaves the hooks of other tools in place" {
+  echo '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/usr/local/bin/other"}]}]}}' > "$HOME/.claude/settings.json"
+  "$TERMAINDER" setup --yes > /dev/null
+  run "$TERMAINDER" setup --undo --yes
+  [ "$status" -eq 0 ]
+  s="$(cat "$HOME/.claude/settings.json")"
+  [ "$(json_get "$s" "x.hooks.Stop.length")" = 1 ]
+  [ "$(json_get "$s" "x.hooks.Stop[0].hooks[0].command")" = "/usr/local/bin/other" ]
+}
+
+@test "undo --dry-run shows the removal and changes nothing" {
+  "$TERMAINDER" setup --yes > /dev/null
+  before="$(cat "$HOME/.zshrc")"
+  run "$TERMAINDER" setup --undo --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Nothing was changed"* ]]
+  [[ "$output" == *"-eval"* ]]
+  [ "$(cat "$HOME/.zshrc")" = "$before" ]
+  [ -e "$TERMAINDER_SOUND_DIR/termainder-done.aiff" ]
+}
+
+@test "undo when there is nothing to undo says so and makes no backup" {
+  run "$TERMAINDER" setup --undo --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"nothing to undo"* ]]
+  [ ! -e "$TERMAINDER_STATE_DIR/backups" ]
+}
+
+@test "undo backs up the files it changes first" {
+  "$TERMAINDER" setup --yes > /dev/null
+  "$TERMAINDER" setup --undo --yes > /dev/null
+  [ "$(find "$TERMAINDER_STATE_DIR/backups" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')" = 2 ]
+  newest="$(find "$TERMAINDER_STATE_DIR/backups" -mindepth 1 -maxdepth 1 -type d | sort | tail -n 1)"
+  grep -qxF "$LINE" "$newest/.zshrc"
+}
+
+@test "undo with a settings.json that is not valid JSON changes nothing at all" {
+  "$TERMAINDER" setup --yes > /dev/null
+  echo '{"hooks": ' > "$HOME/.claude/settings.json"
+  run "$TERMAINDER" setup --undo --yes
+  [ "$status" -eq 1 ]
+  grep -qxF "$LINE" "$HOME/.zshrc"
+  [ -e "$TERMAINDER_SOUND_DIR/termainder-done.aiff" ]
+}
+
+@test "undo with nobody to ask and no --yes refuses" {
+  "$TERMAINDER" setup --yes > /dev/null
+  run "$TERMAINDER" setup --undo < /dev/null
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"nobody to ask"* ]]
+  grep -qxF "$LINE" "$HOME/.zshrc"
+}
+
+@test "undo sends no banner" {
+  "$TERMAINDER" setup --yes > /dev/null
+  rm "$CALLS"
+  "$TERMAINDER" setup --undo --yes > /dev/null
+  [ ! -e "$CALLS" ]
+}
