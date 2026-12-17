@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
 ### Fixed
 
 - `termainder status` no longer lists itself as a running command.
@@ -47,5 +49,6 @@ First release.
 - Command text, messages and titles are only ever passed to `osascript` or `terminal-notifier` as arguments, never interpolated into AppleScript or a shell string.
 - The Claude Code hook treats its start-time file as untrusted input and always exits 0.
 
-[Unreleased]: https://github.com/AswathSivan/termainder/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/AswathSivan/termainder/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/AswathSivan/termainder/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/AswathSivan/termainder/releases/tag/v0.1.0

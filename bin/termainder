@@ -2,7 +2,7 @@
 # termainder: notify when a terminal command finishes and you are away.
 set -euo pipefail
 
-readonly VERSION="0.1.0"
+readonly VERSION="0.2.0"
 
 # Resolve symlinks so lib/ is found when installed as a link on PATH.
 # The folder is taken with shell built-ins, so this works even with a stripped PATH.

@@ -10,7 +10,7 @@ Every phase is built test-first (red, green, refactor); see [CLAUDE.md](../CLAUD
 |---|---|---|---|---|
 | 0 | | Notifier core | Done. A notification when a zsh command or Claude Code response finishes and you are away. | done |
 | 1 | v0.1.0 | Reliable notifier | Our own sounds, safer banners, the logo, complete docs, a first public release. | done (released 2026-12-16) |
-| 2 | v0.2 | See everything | The engine: finds everything running in every terminal, with `termainder status` and a safe `stop`. No window yet. | 2 to 3 weeks |
+| 2 | v0.2.0 | See everything | The engine: finds everything running in every terminal, with `termainder status` and a safe `stop`. No window yet. | done (2026-12-17) |
 | 3 | v0.3 | Easy install | `brew install termainder` and one `termainder setup` command, with an undo. Includes ready-made integrations for other coding agents (Codex, Gemini CLI, Copilot CLI, Aider). | 2 to 3 weeks |
 | 4 | v0.4 | The app | The menu bar window: live list, Stop, Jump to the tab, settings. | 4 to 8 weeks |
 | 5 | v0.5 | More of the Mac | bash and fish, tmux and ssh, more terminals, Docker. | open ended |
@@ -103,7 +103,7 @@ These apply to every phase. The goal is a product that feels calm, modern and na
 
 **Done when:** CI is green, the README alone gets a new user to a working banner with sound, and the release is tagged.
 
-## Phase 2: See everything (v0.2)
+## Phase 2: See everything (v0.2.0, done)
 
 **Goal:** `termainder status` lists everything running in every terminal on this Mac, and `termainder stop` can end one safely. No window yet.
 
@@ -119,7 +119,7 @@ These apply to every phase. The goal is a product that feels calm, modern and na
 - [x] **Shared config file.** Settings live in `${XDG_CONFIG_HOME:-~/.config}/termainder/config`, which the shell code and the app both read, so the window can change them. Precedence: environment variable, then config file, then default. The shell reads it **as data, never `source`d**, accepts only known keys and validates values, and ignores a file that others can write. Sessions and history are kept separately in `~/Library/Application Support/termainder/`.
 - [x] **Event notifications from the scan.** `termainder watch` (run by hand for now): a pure step function (`lib/watch.awk`) decides, a thin loop (`lib/watch.zsh`) gathers facts and sends banners. Starting it at login is Phase 3 (`setup`, a LaunchAgent); the Phase 4 app will use process-exit events instead of polling.
 
-**Done when:** on your Mac, `status` correctly shows at least three terminals including a VS Code terminal and a Claude session, `stop` ends a test process and refuses to touch a stale PID, and the scan's CPU use is measured and written down.
+**Done when (met 2026-12-17):** on your Mac, `status` correctly shows at least three terminals including a VS Code terminal and a Claude session, `stop` ends a test process and refuses to touch a stale PID, and the scan's CPU use is measured and written down.
 
 **Slice 1 is built** (scanner, classifier, `status`, agent registry, per-process details; scan cost measured, see the spec). **Decided:** the seven design questions are settled; see [Decisions](design/WINDOW_SPEC.md#decisions). A server is anything listening on a port, a worker matches a short default list or is pinned by the user, and there is no time-based rule.
 
