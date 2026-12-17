@@ -127,8 +127,8 @@ These apply to every phase. The goal is a product that feels calm, modern and na
 
 **Goal:** any Mac user who lives in a terminal installs it with two commands and can undo it completely.
 
-- [ ] **`termainder setup`.** Shows each change before making it, and keeps backups. It adds the zsh line, merges the Claude Code hooks into `~/.claude/settings.json` without disturbing your other settings (using only tools that ship with macOS), sends a test notification, and explains any macOS permission that blocks it.
-- [ ] **`termainder setup --undo`** removes exactly what setup added.
+- [x] **`termainder setup`.** Shows each change before making it, and keeps backups. It adds the zsh line, merges the Claude Code hooks into `~/.claude/settings.json` without disturbing your other settings (using only tools that ship with macOS), sends a test notification, and explains any macOS permission that blocks it.
+- [x] **`termainder setup --undo`** removes exactly what setup added.
 - [ ] **Homebrew formula in our own tap.** `brew tap AswathSivan/termainder` then `brew install termainder`. It builds from source on the user's Mac, so it needs no paid Apple account and shows no "unidentified developer" warning.
 - [ ] **Integrations for other agent CLIs.** For each tool in [INTEGRATIONS.md](INTEGRATIONS.md) (Aider, Codex CLI, Gemini CLI, GitHub Copilot CLI): read the official documentation, write the adapter test first from a fixture in that documentation, build the adapter, and mark the tool verified only after a live run. Aider may need only a one-line command and no adapter, to be confirmed against its documentation and a live run.
 - [ ] **`termainder setup` offers each integration.** It asks which tools you use, shows the exact change to that tool's config, keeps a backup, and `--undo` removes it. A tool that is not installed is skipped.

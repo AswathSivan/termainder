@@ -263,3 +263,11 @@ json_get() {
   "$TERMAINDER" setup --undo --yes > /dev/null
   [ ! -e "$CALLS" ]
 }
+
+@test "it warns when termainder is not on PATH, because the .zshrc line needs it there" {
+  run env PATH="$STUBS:/usr/bin:/bin" "$TERMAINDER" setup --dry-run
+  [[ "$output" == *"not on your PATH"* ]]
+  ln -s "$TERMAINDER" "$STUBS/termainder"
+  run env PATH="$STUBS:/usr/bin:/bin" "$TERMAINDER" setup --dry-run
+  [[ "$output" != *"not on your PATH"* ]]
+}

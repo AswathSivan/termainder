@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **`termainder setup`** sets everything up in one step: the `.zshrc` line, the Claude Code hooks (merged into `~/.claude/settings.json` next to your own) and the sounds, then sends a test banner. It shows each change as a diff, asks first (`--yes` to skip, `--dry-run` to only look), and backs up the original files to a private folder (the last 5 are kept). It refuses an invalid `settings.json`, keeps a symlinked `.zshrc` a symlink, and running it twice changes nothing.
+- **`termainder setup --undo`** removes exactly what setup added and nothing else.
+- **`termainder init zsh`** prints the line that loads the plugin from wherever termainder is installed. The `.zshrc` line now runs it (`eval "$(termainder init zsh)"`) so it survives a move or a Homebrew upgrade. An older `install.sh` line is replaced.
+
+### Changed
+
+- `install.sh` now links the command and runs `termainder setup` (`--yes` to skip the question). `install.sh --uninstall` runs `setup --undo --yes` and removes the link. It no longer prints the Claude hooks snippet to paste: setup writes it.
+
 ## [0.2.0] - 2026-12-17
 
 ### Fixed

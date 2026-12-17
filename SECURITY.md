@@ -16,6 +16,10 @@ You can expect an acknowledgement within a week. Once the issue is fixed, it wil
 
 termainder passes text it does not control (command lines, Claude Code messages) to `osascript` and other tools. The rule is that such text is only ever passed as an argument and is never interpolated into AppleScript or a shell string. A way to break that rule is the kind of report we most want.
 
+## What `termainder setup` changes
+
+`setup` edits three places and nothing else: one marked line in `~/.zshrc`, termainder's three hook entries in `~/.claude/settings.json`, and three sound files in `~/Library/Sounds`. It shows every change as a diff first and asks before writing (or needs `--yes`). It copies the original files to a private backups folder first (mode `0700`, copies `0600`, the last 5 kept), and prunes only folders named like its own backups. It refuses to touch a `settings.json` that is not valid JSON. It never runs the contents of your files, and it passes file text to its JSON step as an argument, not in a shell or AppleScript string. `setup --undo` removes only entries it recognises as its own. It makes no network calls.
+
 ## What `termainder stop` can and cannot do
 
 `stop` signals only a process that `termainder status` shows at that moment, that belongs to you and that leads its own process group. It never targets pid 1, itself, or the shell and terminal it runs in. It asks first (or needs `--yes`), checks the start time again just before sending, sends Ctrl-C by default, and escalates only when you add `--force`. The pid is parsed as a number, and no part of it is put in a shell string. See the [README](README.md#stop-something-termainder-stop).

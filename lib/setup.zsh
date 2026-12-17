@@ -148,6 +148,10 @@ setup_run() {
   if (( ${#sound_todo[@]} )); then
     echo; if (( undo )); then echo "3. Remove ${#sound_todo[@]} termainder sound file(s) from $sounds"; else echo "3. Copy ${#sound_todo[@]} sound file(s) to $sounds"; fi
   fi
+  if (( ! undo )) && ! command -v termainder > /dev/null 2>&1; then
+    echo "Warning: 'termainder' is not on your PATH. The line added to .zshrc runs 'termainder init zsh',"
+    echo "so new terminals will not find it until the folder that holds the command is on your PATH."
+  fi
   echo
 
   if (( dry )); then echo "Dry run. Nothing was changed."; return 0; fi

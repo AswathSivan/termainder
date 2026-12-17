@@ -6,7 +6,9 @@ Claude Code runs as one long command, so the zsh plugin cannot see individual re
 
 ## Setup
 
-Add this to `~/.claude/settings.json`, replacing `/path/to/termainder` with where you cloned it:
+Run `termainder setup`. It adds the hooks below to `~/.claude/settings.json` for you, keeps your other hooks and settings, backs the file up first, and `termainder setup --undo` removes exactly those entries again. See the [README](../README.md#termainder-setup).
+
+To do it by hand instead, add this to `~/.claude/settings.json`, replacing `/path/to/termainder` with where you cloned it:
 
 ```json
 {
@@ -40,5 +42,5 @@ The hook always exits 0, so it can never block or fail a Claude Code session. It
 
 ## Limits
 
-- Install it by path, not by symlink. The script finds its `lib/` directory relative to its own location.
+- Install it by path, not by symlink. The script finds its `lib/` directory relative to its own location. `termainder setup` writes a path that is stable across Homebrew upgrades.
 - The terminal tab is found from Claude Code's parent process. If that fails, focus detection falls back to the frontmost app.
