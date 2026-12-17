@@ -219,6 +219,11 @@ case "${1:-}" in
     shift
     stop_cmd "$@"
     ;;
+  init)
+    # What the line in .zshrc runs: load the plugin from wherever termainder is installed now.
+    [[ "${2:-}" == zsh && $# -eq 2 ]] || { echo "usage: termainder init zsh" >&2; exit 2; }
+    printf 'source "%s/plugin/termainder.plugin.zsh"\n' "$root"
+    ;;
   *)
     echo "termainder: unknown command '${1:-}'" >&2
     exit 2
