@@ -16,6 +16,10 @@ setup() {
   STUBS="$BATS_TEST_TMPDIR/stubs"; mkdir -p "$STUBS"
   printf '#!/bin/sh\ncase "$*" in *"display notification"*) exit 0 ;; esac\nexec /usr/bin/osascript "$@"\n' > "$STUBS/osascript"
   chmod +x "$STUBS/osascript"
+  # launchctl is recorded, never run: no test may touch the real launchd.
+  LCALLS="$BATS_TEST_TMPDIR/launchctl-calls"
+  printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\n[ -f "%s/lc-fails" ] && exit 1\n[ "$1" = print ] && [ -f "%s/lc-notloaded" ] && exit 1\nexit 0\n' "$LCALLS" "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" > "$STUBS/launchctl"
+  chmod +x "$STUBS/launchctl"
   ln -s "$TERMAINDER" "$STUBS/termainder"
   PATH="$STUBS:/usr/bin:/bin"
   HOOK="$ROOT/integrations/claude-code/termainder-hook"
@@ -84,4 +88,32 @@ setup() {
   cp "$ROOT/assets/sounds/termainder-done.aiff" "$TERMAINDER_SOUND_DIR/"
   run "$TERMAINDER" doctor
   [[ "$output" == *"warning  sounds"*"termainder setup"* ]]
+}
+
+@test "watch at login that was never turned on is a quiet dash with the option named" {
+  run "$TERMAINDER" doctor
+  [[ "$output" == *"-        watch"*"setup --watch"* ]]
+}
+
+@test "watch at login that is installed and running reports ok" {
+  "$TERMAINDER" setup --watch --yes > /dev/null
+  run "$TERMAINDER" doctor
+  [[ "$output" == *"ok       watch"* ]]
+}
+
+@test "a LaunchAgent that is installed but not loaded is called out" {
+  "$TERMAINDER" setup --watch --yes > /dev/null
+  touch "$BATS_TEST_TMPDIR/lc-notloaded"
+  run "$TERMAINDER" doctor
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"warning  watch"*"not running"*"setup --watch"* ]]
+}
+
+@test "a LaunchAgent whose program is gone is called out" {
+  mkdir -p "$HOME/Library/LaunchAgents"
+  # shellcheck source=lib/setup.zsh
+  source "$ROOT/lib/setup.zsh"
+  watch_plist /gone/bin/termainder /tmp/w.log > "$HOME/Library/LaunchAgents/com.termainder.watch.plist"
+  run "$TERMAINDER" doctor
+  [[ "$output" == *"warning  watch"*"not there"* ]]
 }

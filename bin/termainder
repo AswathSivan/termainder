@@ -136,20 +136,22 @@ stop_cmd() {
 # setup: set termainder up (zsh line, Claude Code hooks, sounds), or with --undo take it out again,
 # with a preview and backups.
 setup_cmd() {
-  local yes=0 dry=0 undo=0 arg usage="usage: termainder setup [--undo] [--yes] [--dry-run]"
+  local yes=0 dry=0 undo=0 watch=0 arg usage="usage: termainder setup [--undo | --watch] [--yes] [--dry-run]"
   for arg in "$@"; do
     case "$arg" in
       --yes) yes=1 ;;
       --dry-run) dry=1 ;;
       --undo) undo=1 ;;
+      --watch) watch=1 ;;
       *) echo "$usage" >&2; exit 2 ;;
     esac
   done
+  (( undo && watch )) && { echo "$usage" >&2; exit 2; }
   # shellcheck source=lib/notify.zsh
   source "$root/lib/notify.zsh"
   # shellcheck source=lib/setup.zsh
   source "$root/lib/setup.zsh"
-  setup_run "$root" "$yes" "$dry" "$undo"
+  setup_run "$root" "$yes" "$dry" "$undo" "$watch"
 }
 
 usage_notify() {

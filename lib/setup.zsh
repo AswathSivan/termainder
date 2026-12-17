@@ -78,6 +78,49 @@ hooks_normalize() {
   osascript -l JavaScript "${TERMAINDER_LIB:-${BASH_SOURCE[0]%/*}}/setup_hooks.js" normalize "$1"
 }
 
+# _xml_escape <text>: the text safe to put inside a plist <string>.
+# (sed, not ${var//&/..}: newer bash treats & in a replacement as "the matched text".)
+_xml_escape() {
+  printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
+}
+
+# watch_plist <termainder program> <log file>: the LaunchAgent that runs `termainder watch` at login.
+# Restarted only if it fails (a clean stop, or another watcher already running, is not retried in a hurry).
+watch_plist() {
+  local prog log
+  prog="$(_xml_escape "$1")"; log="$(_xml_escape "$2")"
+  cat <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.termainder.watch</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$prog</string>
+    <string>watch</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>60</integer>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardErrorPath</key>
+  <string>$log</string>
+  <key>StandardOutPath</key>
+  <string>$log</string>
+</dict>
+</plist>
+PLIST
+}
+
 # hooks_list <settings.json text>: our hooks as "event<TAB>command" lines, nothing for other tools' hooks.
 hooks_list() {
   osascript -l JavaScript "${TERMAINDER_LIB:-${BASH_SOURCE[0]%/*}}/setup_hooks.js" list "$1"
@@ -97,10 +140,12 @@ _setup_diff() {
   diff -u -L "$1 (now)" -L "$1 (after setup)" <(printf '%s' "${old:+$old$'\n'}") <(printf '%s\n' "$new") || true
 }
 
-# setup_run <install folder> <yes: 0|1> <dry run: 0|1> <undo: 0|1>: show what setup (or its undo) would
+# setup_run <install folder> <yes: 0|1> <dry run: 0|1> <undo: 0|1> <watch at login: 0|1>: show what setup (or its undo) would
 # change, ask, back up, apply. Needs history.zsh and notify.zsh.
 setup_run() {
-  local root="$1" yes="$2" dry="$3" undo="$4"
+  local root="$1" yes="$2" dry="$3" undo="$4" watch="${5:-0}"
+  local plist="$HOME/Library/LaunchAgents/com.termainder.watch.plist" pold="" pnew="" pchange=0 domain
+  domain="gui/$(id -u)"
   local zshrc="${ZDOTDIR:-$HOME}/.zshrc" settings="$HOME/.claude/settings.json"
   local sounds="${TERMAINDER_SOUND_DIR:-$HOME/Library/Sounds}"
   local hook zold="" sold="" znew snew sbase f answer backup_dir verb=setup
@@ -133,10 +178,13 @@ setup_run() {
     else cmp -s "$f" "$sounds/${f##*/}" 2>/dev/null || sound_todo+=("$f"); fi
   done
 
+  [[ -f "$plist" ]] && pold="$(<"$plist")"
+  if (( undo )); then pnew=""; elif (( watch )); then pnew="$(watch_plist "$(stable_root "$root")/bin/termainder" "$(history_dir)/watch.log")"; else pnew="$pold"; fi
   local zchange=0 schange=0
   [[ "$znew" != "$zold" ]] && zchange=1
   [[ "$snew" != "$sbase" ]] && schange=1
-  if (( ! zchange && ! schange && ${#sound_todo[@]} == 0 )); then
+  [[ "$pnew" != "$pold" ]] && pchange=1
+  if (( ! zchange && ! schange && ! pchange && ${#sound_todo[@]} == 0 )); then
     if (( undo )); then echo "termainder: nothing to undo."; else echo "termainder: already set up. Nothing to change."; fi
     return 0
   fi
@@ -156,6 +204,10 @@ setup_run() {
   if (( ! undo )) && ! command -v termainder > /dev/null 2>&1; then
     echo "Warning: 'termainder' is not on your PATH. The line added to .zshrc runs 'termainder init zsh',"
     echo "so new terminals will not find it until the folder that holds the command is on your PATH."
+  fi
+  if (( pchange )); then
+    echo; if (( undo )); then echo "4. Stop 'termainder watch' at login and remove its LaunchAgent ($plist)"; else echo "4. Start 'termainder watch' at login (LaunchAgent $plist)"; fi
+    _setup_diff "$plist" "$pold" "$pnew"; [[ -z "$pold" ]] || to_backup+=("$plist")
   fi
   echo
 
@@ -179,6 +231,20 @@ setup_run() {
   if (( ${#sound_todo[@]} )); then
     if (( undo )); then rm -f "${sound_todo[@]}"; else mkdir -p "$sounds" && cp "${sound_todo[@]}" "$sounds/"; fi
   fi
+  if (( pchange )); then
+    if (( undo )); then
+      if command -v launchctl > /dev/null 2>&1; then launchctl bootout "$domain/com.termainder.watch" > /dev/null 2>&1 || true; fi
+      rm -f "$plist"
+    else
+      # launchd opens the log before it starts the job, so the private folder must exist first.
+      ( umask 077; mkdir -p "$(history_dir)" ) && mkdir -p "${plist%/*}" && printf '%s\n' "$pnew" > "$plist"
+      if command -v launchctl > /dev/null 2>&1; then
+        launchctl bootout "$domain/com.termainder.watch" > /dev/null 2>&1 || true
+        launchctl bootstrap "$domain" "$plist" > /dev/null 2>&1 \
+          || echo "termainder: could not start watch now. It is installed and starts at your next login."
+      fi
+    fi
+  fi
   backup_prune "$(history_dir)/backups" 5
 
   if (( undo )); then
@@ -187,6 +253,9 @@ setup_run() {
     return 0
   fi
   echo "Done. Open a new terminal tab to load it."
+  if (( ! watch )) && [[ ! -f "$plist" ]]; then
+    echo "Tip: run 'termainder setup --watch' to also start 'termainder watch' at login, so commands in bash, fish and editor terminals are covered too."
+  fi
   # macOS does not say whether a banner was shown, so success only means osascript did not fail.
   if send_notification "✅ termainder" "Setup complete. Notifications are working." "$(sound_for "done")" > /dev/null 2>&1; then
     echo "A test banner was sent. If you did not see it, open System Settings > Notifications > Script Editor,"
@@ -238,6 +307,20 @@ setup_health() {
     if [[ -n "$missing" ]]; then echo "warning  Claude Code hooks  missing for: $missing. Fix: run 'termainder setup'."
     elif [[ -n "$stale" ]]; then echo "warning  Claude Code hooks  point at a file that is not there: $stale. Fix: run 'termainder setup' to update them."
     else echo "ok       Claude Code hooks  all three events call the hook"; fi
+  fi
+
+  local plist="$HOME/Library/LaunchAgents/com.termainder.watch.plist" prog
+  if [[ ! -f "$plist" ]]; then
+    echo "-        watch at login is off (optional). Fix: run 'termainder setup --watch'."
+  else
+    prog="$(plutil -extract ProgramArguments.0 raw -o - "$plist" 2>/dev/null)" || prog=""
+    if [[ ! -x "$prog" ]]; then
+      echo "warning  watch   the LaunchAgent points at a file that is not there: ${prog:-unknown}. Fix: run 'termainder setup --watch' to update it."
+    elif command -v launchctl > /dev/null 2>&1 && ! launchctl print "gui/$(id -u)/com.termainder.watch" > /dev/null 2>&1; then
+      echo "warning  watch   the LaunchAgent is installed but not running. Fix: run 'termainder setup --watch' to load it."
+    else
+      echo "ok       watch    starts at login"
+    fi
   fi
 
   for e in "done" fail attention; do [[ -f "$sounds/termainder-$e.aiff" ]] && n=$((n + 1)); done

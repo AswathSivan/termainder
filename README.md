@@ -48,6 +48,8 @@ Setup shows each change as a diff before it makes it, and asks `[y/N]`. It then:
 
 Before it changes a file it copies the original to `~/Library/Application Support/termainder/backups/` (private, the last 5 are kept). Running it twice changes nothing.
 
+**Start `watch` at login (optional).** `termainder setup --watch` also installs a LaunchAgent, `~/Library/LaunchAgents/com.termainder.watch.plist`, that runs [`termainder watch`](#get-told-when-something-ends-termainder-watch) when you log in and restarts it if it crashes. It is off unless you ask, because it keeps a small background process running. Its log is `~/Library/Application Support/termainder/watch.log`. `termainder doctor` reports whether it is running, and `setup --undo` stops and removes it.
+
 Useful options: `termainder setup --dry-run` shows the diff and changes nothing, and `termainder setup --yes` (also `./install.sh --yes`) skips the question. A `~/.zshrc` that is a symlink is edited in place, so it stays a symlink.
 
 **Keep the cloned folder.** The command links into it. To move it, run `./install.sh --uninstall` first, then install again from the new place.
@@ -110,7 +112,7 @@ This is new and not released yet. Not shown yet: whether an agent is waiting for
 termainder watch
 ```
 
-Run it in a tab and leave it. It notices when an agent, a dev server, a queue worker or a long command you were running has gone, in **any terminal and any shell**, with no hook. It is the way to cover bash, fish and terminals where the zsh plugin is not loaded. (Starting it at login is planned for `termainder setup`.)
+Run it in a tab and leave it. It notices when an agent, a dev server, a queue worker or a long command you were running has gone, in **any terminal and any shell**, with no hook. It is the way to cover bash, fish and terminals where the zsh plugin is not loaded. To start it at every login without keeping a tab open, run `termainder setup --watch` (see below).
 
 What you get, and what you do not:
 
@@ -251,7 +253,7 @@ termainder ships three short sounds of its own, one per event, in `assets/sounds
 termainder setup --undo
 ```
 
-This shows what it will remove, asks, backs up the files, then removes the `~/.zshrc` line, termainder's hooks from `~/.claude/settings.json` and its three sound files. Your other settings, hooks and sounds stay. Add `--dry-run` to only look. The `termainder` command itself stays installed. Remove it with `./install.sh --uninstall` (which also runs the undo without asking), or delete the folder you cloned.
+This shows what it will remove, asks, backs up the files, then removes the `~/.zshrc` line, termainder's hooks from `~/.claude/settings.json`, its three sound files and the `watch` LaunchAgent if you installed it. Your other settings, hooks and sounds stay. Add `--dry-run` to only look. The `termainder` command itself stays installed. Remove it with `./install.sh --uninstall` (which also runs the undo without asking), or delete the folder you cloned.
 
 ## FAQ
 

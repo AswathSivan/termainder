@@ -14,6 +14,10 @@ setup() {
   STUBS="$BATS_TEST_TMPDIR/stubs"; mkdir -p "$STUBS"
   printf '#!/bin/sh\ncase "$*" in *"display notification"*) exit 0 ;; esac\nexec /usr/bin/osascript "$@"\n' > "$STUBS/osascript"
   chmod +x "$STUBS/osascript"
+  # launchctl is recorded, never run: no test may touch the real launchd.
+  LCALLS="$BATS_TEST_TMPDIR/launchctl-calls"
+  printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\n[ -f "%s/lc-fails" ] && exit 1\n[ "$1" = print ] && [ -f "%s/lc-notloaded" ] && exit 1\nexit 0\n' "$LCALLS" "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" > "$STUBS/launchctl"
+  chmod +x "$STUBS/launchctl"
   PATH="$STUBS:$PATH"
 }
 

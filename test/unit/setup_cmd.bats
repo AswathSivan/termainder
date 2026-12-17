@@ -24,6 +24,10 @@ esac
 exec /usr/bin/osascript "\$@"
 STUB
   chmod +x "$STUBS/osascript"
+  # launchctl is recorded, never run: no test may touch the real launchd.
+  LCALLS="$BATS_TEST_TMPDIR/launchctl-calls"
+  printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\n[ -f "%s/lc-fails" ] && exit 1\n[ "$1" = print ] && [ -f "%s/lc-notloaded" ] && exit 1\nexit 0\n' "$LCALLS" "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" > "$STUBS/launchctl"
+  chmod +x "$STUBS/launchctl"
   PATH="$STUBS:$PATH"
   HOOK="$ROOT/integrations/claude-code/termainder-hook"
   LINE='eval "$(termainder init zsh)"'
@@ -270,4 +274,107 @@ json_get() {
   ln -s "$TERMAINDER" "$STUBS/termainder"
   run env PATH="$STUBS:/usr/bin:/bin" "$TERMAINDER" setup --dry-run
   [[ "$output" != *"not on your PATH"* ]]
+}
+
+# --- watch at login (opt-in) ---
+PLIST_REL="Library/LaunchAgents/com.termainder.watch.plist"
+
+@test "setup --watch writes a valid LaunchAgent that runs termainder watch, and loads it" {
+  run "$TERMAINDER" setup --watch --yes
+  [ "$status" -eq 0 ]
+  [ -f "$HOME/$PLIST_REL" ]
+  plutil -lint "$HOME/$PLIST_REL"
+  [ "$(plutil -extract Label raw -o - "$HOME/$PLIST_REL")" = com.termainder.watch ]
+  [ "$(plutil -extract ProgramArguments.0 raw -o - "$HOME/$PLIST_REL")" = "$ROOT/bin/termainder" ]
+  [ "$(plutil -extract ProgramArguments.1 raw -o - "$HOME/$PLIST_REL")" = watch ]
+  [ "$(plutil -extract RunAtLoad raw -o - "$HOME/$PLIST_REL")" = true ]
+  grep -qx "bootstrap gui/$(id -u) $HOME/$PLIST_REL" "$LCALLS"
+}
+
+@test "the LaunchAgent's log folder exists and is private, or launchd could not start the job" {
+  "$TERMAINDER" setup --watch --yes > /dev/null
+  log="$(plutil -extract StandardErrorPath raw -o - "$HOME/$PLIST_REL")"
+  [ -d "${log%/*}" ]
+  [ "$(stat -f %Lp "${log%/*}")" = 700 ]
+}
+
+@test "paths with XML characters are escaped, so the plist stays valid" {
+  # shellcheck source=lib/setup.zsh
+  source "$ROOT/lib/setup.zsh"
+  watch_plist '/tmp/a&b <c>/bin/termainder' '/tmp/x&y/watch.log' > "$BATS_TEST_TMPDIR/p.plist"
+  plutil -lint "$BATS_TEST_TMPDIR/p.plist"
+  [ "$(plutil -extract ProgramArguments.0 raw -o - "$BATS_TEST_TMPDIR/p.plist")" = '/tmp/a&b <c>/bin/termainder' ]
+}
+
+@test "plain setup does not start watch, and points at the option" {
+  run "$TERMAINDER" setup --yes
+  [ "$status" -eq 0 ]
+  [ ! -e "$HOME/$PLIST_REL" ]
+  [ ! -e "$LCALLS" ]
+  [[ "$output" == *"setup --watch"* ]]
+}
+
+@test "plain setup leaves an existing LaunchAgent alone" {
+  "$TERMAINDER" setup --watch --yes > /dev/null
+  before="$(cat "$HOME/$PLIST_REL")"
+  rm "$LCALLS"
+  run "$TERMAINDER" setup --yes
+  [ "$(cat "$HOME/$PLIST_REL")" = "$before" ]
+  [ ! -e "$LCALLS" ]
+}
+
+@test "running setup --watch again changes nothing and does not reload" {
+  "$TERMAINDER" setup --watch --yes > /dev/null
+  rm "$LCALLS"
+  run "$TERMAINDER" setup --watch --yes
+  [[ "$output" == *"already set up"* ]]
+  [ ! -e "$LCALLS" ]
+}
+
+@test "a LaunchAgent with an old program path is updated and reloaded" {
+  mkdir -p "$HOME/Library/LaunchAgents"
+  # shellcheck source=lib/setup.zsh
+  source "$ROOT/lib/setup.zsh"
+  watch_plist /old/place/bin/termainder /tmp/old.log > "$HOME/$PLIST_REL"
+  run "$TERMAINDER" setup --watch --yes
+  [ "$(plutil -extract ProgramArguments.0 raw -o - "$HOME/$PLIST_REL")" = "$ROOT/bin/termainder" ]
+  grep -q "^bootstrap " "$LCALLS"
+}
+
+@test "--dry-run with --watch shows the LaunchAgent and writes nothing" {
+  run "$TERMAINDER" setup --watch --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"com.termainder.watch"* ]]
+  [ ! -e "$HOME/$PLIST_REL" ]
+  [ ! -e "$LCALLS" ]
+}
+
+@test "if launchctl cannot load it, setup still succeeds and says it starts at next login" {
+  touch "$BATS_TEST_TMPDIR/lc-fails"
+  run "$TERMAINDER" setup --watch --yes
+  [ "$status" -eq 0 ]
+  [ -f "$HOME/$PLIST_REL" ]
+  [[ "$output" == *"next login"* ]]
+}
+
+@test "undo stops and removes the LaunchAgent and leaves other LaunchAgents alone" {
+  "$TERMAINDER" setup --watch --yes > /dev/null
+  echo keep > "$HOME/Library/LaunchAgents/com.other.thing.plist"
+  rm "$LCALLS"
+  run "$TERMAINDER" setup --undo --yes
+  [ "$status" -eq 0 ]
+  [ ! -e "$HOME/$PLIST_REL" ]
+  [ -e "$HOME/Library/LaunchAgents/com.other.thing.plist" ]
+  grep -qx "bootout gui/$(id -u)/com.termainder.watch" "$LCALLS"
+}
+
+@test "undo without a LaunchAgent never calls launchctl" {
+  "$TERMAINDER" setup --yes > /dev/null
+  "$TERMAINDER" setup --undo --yes > /dev/null
+  [ ! -e "$LCALLS" ]
+}
+
+@test "--watch together with --undo is a usage error" {
+  run "$TERMAINDER" setup --undo --watch
+  [ "$status" -eq 2 ]
 }
