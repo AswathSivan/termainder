@@ -1,8 +1,9 @@
 .PHONY: test lint
 
 # shellcheck cannot parse zsh-only syntax, so the plugin gets a `zsh -n` syntax check instead.
+# .js files are not shell, so they are skipped here; their tests cover them.
 # awk files get a syntax check too (awk -f runs the program on empty input).
-SHELL_FILES := $(shell find bin lib integrations install.sh -type f ! -name '*.awk' 2>/dev/null)
+SHELL_FILES := $(shell find bin lib integrations install.sh -type f ! -name '*.awk' ! -name '*.js' 2>/dev/null)
 AWK_FILES := $(shell find lib -type f -name '*.awk' 2>/dev/null)
 PLUGIN_FILES := $(shell find plugin -type f 2>/dev/null)
 
