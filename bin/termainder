@@ -111,6 +111,25 @@ watch_cmd() {
   watch_run "$root/lib" "$interval" "$cycles"
 }
 
+# stop: end one tracked process with Ctrl-C (or --force). See lib/stop.zsh for the safety rules.
+stop_cmd() {
+  local force=0 yes=0 pid="" usage="usage: termainder stop [--yes] [--force] <pid>" arg
+  for arg in "$@"; do
+    case "$arg" in
+      --yes) yes=1 ;;
+      --force) force=1 ;;
+      -*) echo "$usage" >&2; exit 2 ;;
+      *) [[ -z "$pid" && "$arg" =~ ^[0-9]+$ ]] || { echo "$usage" >&2; exit 2; }; pid=$((10#$arg)) ;;
+    esac
+  done
+  [[ -n "$pid" ]] || { echo "$usage" >&2; exit 2; }
+  for lib in scan stop; do
+    # shellcheck source=/dev/null
+    source "$root/lib/$lib.zsh"
+  done
+  stop_run "$root/lib" "$pid" "$force" "$yes"
+}
+
 usage_notify() {
   echo "usage: termainder notify [--event done|fail|attention] [--title TITLE] [--always] [--] MESSAGE..." >&2
   exit 2
@@ -195,6 +214,10 @@ case "${1:-}" in
   watch)
     shift
     watch_cmd "$@"
+    ;;
+  stop)
+    shift
+    stop_cmd "$@"
     ;;
   *)
     echo "termainder: unknown command '${1:-}'" >&2

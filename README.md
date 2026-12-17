@@ -120,6 +120,27 @@ It costs almost nothing: a quiet cycle only asks "is this process still alive?",
 
 Limits: a process id reused by something new is caught by comparing start times, but a zombie (exited, not yet collected) counts as alive for a moment. `watch` does not know why something stopped.
 
+### Stop something (`termainder stop`)
+
+```sh
+termainder stop 632
+```
+
+```
+Stop npm run dev (pid 632, in ttys003)? [y/N] y
+Stopped npm run dev (pid 632).
+```
+
+Take the pid from `termainder status`. `stop` is the one command that can end someone's work, so it is strict:
+
+- **Only what `status` shows right now.** Any other pid is refused, and so are idle shells, pid 1, processes of other users, itself, and the shell or terminal it is running in.
+- **It asks first.** With no keyboard to answer (a script), it refuses unless you add `--yes`. For a coding agent the question warns that it may be mid-task.
+- **It sends Ctrl-C**, the same as pressing it in the terminal, to the whole group the command runs in, and waits 5 seconds. If the process ignores it, `stop` says so and leaves it running. It never escalates by itself.
+- **`--force`** sends a polite `TERM` first and only then `KILL`.
+- **A reused pid is never hit.** The start time is checked again just before the signal, and nothing is sent if it changed.
+
+Exit status: 0 stopped, 1 refused or still running, 2 bad usage.
+
 ### Who is using a port
 
 ```sh
