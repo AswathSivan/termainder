@@ -38,3 +38,36 @@ zshrc_add() {
   local base; base="$(zshrc_remove "$1")"
   if [[ -n "$base" ]]; then printf '%s\n\n# termainder\n%s\n' "$base" "$_ZSHRC_LINE"; else printf '# termainder\n%s\n' "$_ZSHRC_LINE"; fi
 }
+
+# backup_make <backups folder> <timestamp> <file>...: copy the files that exist into a new private
+# folder named for the timestamp, and print its path. Prints nothing when none of them exist.
+# Backups can hold secrets (settings.json), so the folders are 0700 and the copies 0600.
+backup_make() {
+  local root="$1" stamp="$2" dir f any=0 n=0
+  shift 2
+  for f in "$@"; do [[ -f "$f" ]] && any=1; done
+  (( any )) || return 0
+  ( umask 077; mkdir -p "$root" ) && chmod 700 "$root" || return 1
+  dir="$root/$stamp"
+  while ! mkdir -m 700 "$dir" 2>/dev/null; do
+    n=$((n + 1)); (( n < 100 )) || return 1
+    dir="$root/$stamp.$n"
+  done
+  for f in "$@"; do
+    [[ -f "$f" ]] || continue
+    cp "$f" "$dir/${f##*/}" && chmod 600 "$dir/${f##*/}" || return 1
+  done
+  printf '%s\n' "$dir"
+}
+
+# backup_prune <backups folder> <how many to keep>: remove all but the newest backups. Only folders
+# named like a backup (YYYYMMDD-HHMMSS, optionally .N) are ever removed.
+backup_prune() {
+  local root="$1" keep="$2" name
+  [[ "$keep" =~ ^[0-9]+$ ]] || { echo "termainder: backups to keep must be a number" >&2; return 1; }
+  [[ -d "$root" ]] || return 0
+  find "$root" -mindepth 1 -maxdepth 1 -type d | sed 's|.*/||' | grep -E '^[0-9]{8}-[0-9]{6}(\.[0-9]+)?$' | sort \
+    | awk -v keep="$keep" '{ l[NR] = $0 } END { for (i = 1; i <= NR - keep; i++) print l[i] }' \
+    | while IFS= read -r name; do [[ -d "$root/$name" ]] && rm -rf "${root:?}/$name"; done
+  return 0
+}
