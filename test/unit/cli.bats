@@ -3,6 +3,7 @@
 
 setup() {
   export TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/no-config"  # never read a real config file
+  export TERMAINDER_STATE_DIR="$BATS_TEST_TMPDIR/state"  # never touch the real history
   export TERMAINDER_SOUND_DIR="$BATS_TEST_TMPDIR/sounds"  # never read the real ~/Library/Sounds
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   TERMAINDER="$ROOT/bin/termainder"
@@ -259,4 +260,45 @@ $long"
   TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/cfg" run "$TERMAINDER" doctor
   [[ "$output" == *ignored* ]]
   [[ "$output" == *"chmod 600"* ]]
+}
+
+# --- history ---------------------------------------------------------------------------
+
+@test "history clear removes the stored history" {
+  mkdir -p "$TERMAINDER_STATE_DIR"
+  printf '1000000\t5\t0\tttys1\tTerminal\tp\tmake\n' > "$TERMAINDER_STATE_DIR/history"
+  run "$TERMAINDER" history clear
+  [ "$status" -eq 0 ]
+  [ ! -e "$TERMAINDER_STATE_DIR/history" ]
+  [[ "$output" == *"history cleared"* ]]
+}
+
+@test "history with an unknown action exits 2 with usage" {
+  run "$TERMAINDER" history bogus
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage: termainder history clear"* ]]
+}
+
+@test "doctor says there is no history yet" {
+  run "$TERMAINDER" doctor
+  [[ "$output" == *"no history yet"* ]]
+}
+
+@test "doctor shows the history file and how many entries it holds" {
+  mkdir -p "$TERMAINDER_STATE_DIR"; chmod 700 "$TERMAINDER_STATE_DIR"
+  printf '%s\t5\t0\tttys1\tTerminal\tp\tmake\n' "$(date +%s)" > "$TERMAINDER_STATE_DIR/history"; chmod 600 "$TERMAINDER_STATE_DIR/history"
+  run "$TERMAINDER" doctor
+  [[ "$output" == *"history"*"(1 entries)"* ]]
+}
+
+@test "doctor says when history is switched off" {
+  TERMAINDER_HISTORY=0 run "$TERMAINDER" doctor
+  [[ "$output" == *"history is off"* ]]
+}
+
+@test "doctor warns when the history folder can be read by others, and how to fix it" {
+  mkdir -p "$TERMAINDER_STATE_DIR"; chmod 755 "$TERMAINDER_STATE_DIR"
+  printf '%s\t5\t0\tttys1\tTerminal\tp\tmake\n' "$(date +%s)" > "$TERMAINDER_STATE_DIR/history"
+  run "$TERMAINDER" doctor
+  [[ "$output" == *warning*history*"chmod 700"* ]]
 }

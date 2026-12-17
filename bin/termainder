@@ -19,6 +19,8 @@ root="$(cd "$dir/.." && pwd)"
 # shellcheck source=lib/config.zsh
 source "$root/lib/config.zsh"
 config_load
+# shellcheck source=lib/history.zsh
+source "$root/lib/history.zsh"
 
 doctor() {
   local failed=0 tool
@@ -41,12 +43,55 @@ doctor() {
   else
     echo "-        no config file (using defaults): $cfg_file"
   fi
+  local hdir hfile hmode
+  hdir="$(history_dir)"; hfile="$hdir/history"
+  if ! history_enabled; then
+    echo "-        history is off (TERMAINDER_HISTORY=0)"
+  elif [[ -f "$hfile" ]]; then
+    hmode="$(command stat -f %Lp "$hdir" 2>/dev/null || echo 700)"
+    if (( 8#$hmode & 8#77 )); then
+      echo "warning  history is readable by others: $hdir. Run: chmod 700 \"$hdir\""
+    else
+      echo "ok       history  $hfile ($(history_count) entries)"
+    fi
+  else
+    echo "-        no history yet: $hfile"
+  fi
   # macOS offers no scriptable way to read notification permission or style.
   echo "Run 'termainder test' to confirm notifications are allowed."
   echo "Notifications come from Script Editor. In System Settings > Notifications > Script Editor,"
   echo "set the alert style to Persistent so banners stay on screen, and turn on sound."
   echo "The first tab check may ask to let osascript control Terminal or iTerm2; allow it."
   return "$failed"
+}
+
+history_cmd() {
+  [[ "${1:-}" == clear && $# -eq 1 ]] || { echo "usage: termainder history clear" >&2; exit 2; }
+  history_clear
+  echo "termainder: history cleared"
+}
+
+# port: who holds a TCP port. Exits 0 when it is in use, 1 when it is free, 2 for bad input.
+port_cmd() {
+  local fmt=port port="" arg rows hidden=0
+  for arg in "$@"; do
+    case "$arg" in
+      --json) fmt=portjson ;;
+      -*) echo "usage: termainder port <number> [--json]" >&2; exit 2 ;;
+      *) [[ -z "$port" ]] || { echo "usage: termainder port <number> [--json]" >&2; exit 2; }; port="$arg" ;;
+    esac
+  done
+  if ! [[ "$port" =~ ^[0-9]{1,5}$ ]] || (( 10#$port < 1 || 10#$port > 65535 )); then
+    echo "usage: termainder port <number> [--json]" >&2; exit 2
+  fi
+  port=$((10#$port))
+  # shellcheck source=lib/scan.zsh
+  source "$root/lib/scan.zsh"
+  rows="$(scan_holders "$root/lib" "$port")" || { echo "termainder: could not read the process list" >&2; exit 1; }
+  # lsof only sees your own processes. If it sees none but something accepts connections, say so.
+  if [[ -z "$rows" ]] && command -v nc > /dev/null 2>&1 && nc -z -w1 127.0.0.1 "$port" > /dev/null 2>&1; then hidden=1; fi
+  scan_port_report "$root/lib" "$port" "$fmt" "$hidden" "$rows"
+  [[ -n "$rows" || "$hidden" == 1 ]]
 }
 
 usage_notify() {
@@ -121,6 +166,14 @@ case "${1:-}" in
   status)
     shift
     status_cmd "$@"
+    ;;
+  history)
+    shift
+    history_cmd "$@"
+    ;;
+  port)
+    shift
+    port_cmd "$@"
     ;;
   *)
     echo "termainder: unknown command '${1:-}'" >&2

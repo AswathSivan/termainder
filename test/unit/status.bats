@@ -3,6 +3,7 @@
 
 setup() {
   export TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/no-config"  # never read a real config file
+  export TERMAINDER_STATE_DIR="$BATS_TEST_TMPDIR/state"  # never touch the real history
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   TERMAINDER="$ROOT/bin/termainder"
   FIX="$ROOT/test/fixtures/scan"
@@ -108,4 +109,59 @@ jraw() {
   printf 'TERMAINDER_WORKERS=sleep\n' > "$BATS_TEST_TMPDIR/cfg"; chmod 600 "$BATS_TEST_TMPDIR/cfg"
   TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/cfg" run "$TERMAINDER" status
   [[ "$output" == *worker*"sleep 300"* ]]
+}
+
+# --- finished commands from the session store ------------------------------------------
+
+record() {  # record <seconds ago> <duration> <exit> <title>
+  mkdir -p "$TERMAINDER_STATE_DIR"
+  printf '%s\t%s\t%s\tttys004\tTerminal\tshop-api\t%s\n' "$(( $(date +%s) - $1 ))" "$2" "$3" "$4" >> "$TERMAINDER_STATE_DIR/history"
+}
+
+@test "status shows finished commands after what is running" {
+  record 300 38 0 "npm test"
+  record 120 72 101 "cargo build"
+  run "$TERMAINDER" status
+  [[ "$output" == *done*"npm test"*"5m ago"* ]]
+  [[ "$output" == *failed*"cargo build"*"2m ago"*"exit 101"* ]]
+  # newest first, and after the running rows
+  [ "$(printf '%s\n' "$output" | grep -n 'cargo build' | cut -d: -f1)" -lt "$(printf '%s\n' "$output" | grep -n 'npm test' | cut -d: -f1)" ]
+  [ "$(printf '%s\n' "$output" | grep -n 'claude' | cut -d: -f1)" -lt "$(printf '%s\n' "$output" | grep -n 'cargo build' | cut -d: -f1)" ]
+}
+
+@test "status --json includes finished commands with a result" {
+  record 300 38 0 "npm test"
+  record 120 72 101 "cargo build"
+  out="$("$TERMAINDER" status --json)"
+  [ "$(jraw "$out" sessions.length)" = 12 ]
+  [ "$(jraw "$out" sessions.10.title)" = "cargo build" ]
+  [ "$(jraw "$out" sessions.10.result.outcome)" = failed ]
+  [ "$(jraw "$out" sessions.10.result.exit_code)" = 101 ]
+  [ "$(jraw "$out" sessions.11.result.outcome)" = succeeded ]
+}
+
+@test "status leaves out finished commands older than 24 hours" {
+  record 90000 5 0 "ancient job"
+  record 300 5 0 "recent job"
+  run "$TERMAINDER" status
+  [[ "$output" != *"ancient job"* ]]
+  [[ "$output" == *"recent job"* ]]
+}
+
+@test "status shows at most 50 finished commands" {
+  for i in $(seq 1 60); do record $((100 + i)) 5 0 "job$i"; done
+  out="$("$TERMAINDER" status --json)"
+  [ "$(jraw "$out" sessions.length)" = 60 ]
+}
+
+@test "TERMAINDER_HISTORY=0 hides the history from status as well" {
+  record 300 38 0 "npm test"
+  TERMAINDER_HISTORY=0 run "$TERMAINDER" status
+  [[ "$output" != *"npm test"* ]]
+}
+
+@test "status works with no history file at all" {
+  run "$TERMAINDER" status
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"done"* ]]
 }

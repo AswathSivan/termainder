@@ -89,11 +89,39 @@ agent    claude                     shop-api         Terminal   ttys000   2d 8h 
 server   npm run dev                web-client       VS Code    ttys003   1d 4h    3000        0%    40M
 running  make test                  api-gateway      Ghostty    ttys004   0:41     -           78%   20M
 idle     zsh                        shop-api         Terminal   ttys002   3h 10m   -           0%    1M
+done     npm test                   web-client       VS Code    ttys005   5m ago   ok 38s
+failed   cargo build                api-gateway      Ghostty    ttys011   12m ago  exit 101 1m 12s
 ```
 
 It lists what is running in every terminal on this Mac, including editor terminals and terminals that were open before you installed termainder, and it works from any shell. A **server** is anything listening on a port, and a **worker** matches a short list (`queue:work`, `sidekiq`, `celery`, `horizon`, `resque`). Agents such as Claude Code, Codex and Aider are recognised by name.
 
-This is new and not released yet. Not shown yet: whether an agent is waiting for you, results of finished commands, and stopping a process. The title shows the program and up to two plain words and never a flag or a value, so secrets on a command line do not appear.
+This is new and not released yet. Not shown yet: whether an agent is waiting for you, and stopping a process. The title is the program plus up to two plain words, and it stops at the first flag, assignment, credential or URL, so the value of a flag never appears. A secret typed as a bare word right after the program (`mycli login hunter2`) is not recognised and can appear in it.
+
+### Who is using a port
+
+```sh
+termainder port 3000
+```
+
+```
+Port 3000 is in use by 1 process.
+
+node next dev  (pid 633)  up 23h 15m  CPU 12%  469M
+  started by npm run dev in ttys003 (VS Code), project web-client
+```
+
+It answers the question you ask when a dev server will not start. It finds the process, what started it, which terminal it is in and its project, and it also finds processes that are not in a terminal (a system service, a container backend). `termainder port 3000 --json` gives the same answer for other tools.
+
+The exit code is **0 when the port is in use, 1 when it is free, 2 for bad input**, so `termainder port 3000 || npm run dev` works. If none of your processes hold the port but something accepts connections on it, termainder says so, for example a listener started with `sudo`, instead of calling the port free. One limit: that check connects to `127.0.0.1`, so a service bound only to a LAN address would not be noticed.
+
+### Finished commands and history
+
+When a command that is long enough to matter (at least `TERMAINDER_THRESHOLD` seconds, and not an ignored program) finishes in a zsh terminal, termainder keeps one short record, and `termainder status` lists it under **done** or **failed** with how long ago it ended and how long it took.
+
+- **What is stored:** the finish time, duration, exit code, terminal, project, and the **title only** (the program and up to two plain words). Never the full command line, and the title is passed through redaction first. A secret typed as a bare word right after the program is the one thing this cannot catch, and the title would keep it (see [SECURITY.md](SECURITY.md)); `TERMAINDER_HISTORY=0` avoids storing anything.
+- **Where:** `~/Library/Application Support/termainder/history`, readable only by you (folder `0700`, file `0600`). Nothing leaves your Mac.
+- **How long:** the last 50 entries, and nothing older than 24 hours. The file is trimmed to stay small.
+- **Turn it off:** `TERMAINDER_HISTORY=0`. **Clear it:** `termainder history clear`. `termainder doctor` shows where the file is and warns if its folder is readable by others.
 
 ## How it works
 
@@ -139,6 +167,8 @@ termainder doctor                        # shows which config file is in use, or
 | `TERMAINDER_SOUND_FAIL` | termainder's own sound (`Basso` if not installed) | Sound for a command that failed. |
 | `TERMAINDER_SOUND_ATTENTION` | termainder's own sound (`Ping` if not installed) | Sound for "Claude Code needs you". |
 | `TERMAINDER_SOUND` | unset | One sound for every event. A per-event variable above still wins. |
+| `TERMAINDER_HISTORY` | `1` | Set to `0` to stop keeping a record of finished commands and to hide the finished list in `termainder status`. |
+| `TERMAINDER_STATE_DIR` | `~/Library/Application Support/termainder` | Where the history is kept. |
 | `TERMAINDER_REMIND_MINUTES` | unset | How long before something that needs you is raised again. Used by the menu bar app, which is not built yet. |
 | `TERMAINDER_WORKERS` | unset | Extra program names that `termainder status` shows as workers, in addition to `queue:work`, `sidekiq`, `celery`, `horizon` and `resque`. |
 | `TERMAINDER_AGENTS` | unset | Extra program names that `termainder status` shows as agents, in addition to `claude`, `codex`, `gemini`, `aider`, `opencode`, `cursor-agent` and `copilot`. |

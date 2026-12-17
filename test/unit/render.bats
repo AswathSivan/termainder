@@ -126,3 +126,72 @@ json()  { sample | awk -F'\t' -v fmt=json -v now=2026-12-16T17:12:00Z -f "$RENDE
   out="$(printf '' | awk -F'\t' -v fmt=json -v now=x -f "$RENDER")"
   [ "$(jraw "$out" sessions.length)" = 0 ]
 }
+
+# --- finished commands (F records from the session store) ----------------------------
+# F epoch duration exit tty app project title
+
+finished_sample() {
+  printf 'F\t999700\t38\t0\tttys004\tTerminal\tshop-api\tnpm test\n'
+  printf 'F\t999400\t72\t101\tttys010\tGhostty\tapi-gateway\tcargo build\n'
+}
+table_f() { { sample; finished_sample; } | awk -F'\t' -v fmt=table -v now_epoch=1000000 -f "$RENDER"; }
+json_f()  { { sample; finished_sample; } | awk -F'\t' -v fmt=json -v now=2026-12-16T17:12:00Z -v now_epoch=1000000 -f "$RENDER"; }
+
+@test "finished commands follow the running ones in the table, marked done or failed" {
+  run table_f
+  [ "$(printf '%s\n' "$output" | wc -l | tr -d ' ')" -eq 8 ]
+  [[ "${lines[6]}" == done*"npm test"*shop-api*Terminal*ttys004*"5m ago"*"ok 38s" ]]
+  [[ "${lines[7]}" == failed*"cargo build"*api-gateway*Ghostty*ttys010*"10m ago"*"exit 101 1m 12s" ]]
+}
+
+@test "with only finished commands the table still shows them" {
+  run bash -c "$(declare -f finished_sample); finished_sample | awk -F'\t' -v fmt=table -v now_epoch=1000000 -f '$RENDER'"
+  [[ "${lines[0]}" == GROUP* ]]
+  [[ "${lines[1]}" == done*"npm test"* ]]
+}
+
+@test "ages read like the window: seconds, minutes, hours" {
+  run bash -c "printf 'F\t999990\t1\t0\tt\tA\tp\ta\nF\t996400\t1\t0\tt\tA\tp\tb\nF\t990000\t1\t0\tt\tA\tp\tc\n' | awk -F'\t' -v fmt=table -v now_epoch=1000000 -f '$RENDER'"
+  [[ "${lines[1]}" == *"10s ago"* ]]
+  [[ "${lines[2]}" == *"1h ago"* ]]
+  [[ "${lines[3]}" == *"2h ago"* ]]
+}
+
+@test "JSON: a finished command has a result with outcome, exit code, duration and time" {
+  out="$(json_f)"
+  [ "$(jraw "$out" sessions.length)" = 7 ]
+  [ "$(jraw "$out" sessions.5.group)" = finished ]
+  [ "$(jraw "$out" sessions.5.title)" = "npm test" ]
+  [ "$(jraw "$out" sessions.5.project)" = shop-api ]
+  [ "$(jraw "$out" sessions.5.terminal.app)" = Terminal ]
+  [ "$(jraw "$out" sessions.5.terminal.tty)" = /dev/ttys004 ]
+  [ "$(jraw "$out" sessions.5.result.outcome)" = succeeded ]
+  [ "$(jraw "$out" sessions.5.result.exit_code)" = 0 ]
+  [ "$(jraw "$out" sessions.5.result.duration_seconds)" = 38 ]
+  [ "$(jraw "$out" sessions.5.result.finished_at)" = "$(date -u -r 999700 +%Y-%m-%dT%H:%M:%SZ)" ]
+  [ "$(jraw "$out" sessions.6.result.outcome)" = failed ]
+  [ "$(jraw "$out" sessions.6.result.exit_code)" = 101 ]
+}
+
+@test "JSON: a finished command has no pid, no uptime and no ports; a running one has result null" {
+  out="$(json_f)"
+  [ "$(jraw "$out" sessions.5.pid)" = null ]
+  [ "$(jraw "$out" sessions.5.elapsed_seconds)" = null ]
+  [ "$(jraw "$out" sessions.5.listening_ports)" = "[]" ]
+  [ "$(jraw "$out" sessions.0.result)" = null ]
+}
+
+@test "JSON timestamps are right across a leap day and the epoch itself" {
+  out="$(printf 'F\t0\t1\t0\tt\tA\tp\ta\nF\t951782400\t1\t0\tt\tA\tp\tb\nF\t1709164800\t1\t0\tt\tA\tp\tc\nF\t4102444800\t1\t0\tt\tA\tp\td\n' | awk -F'\t' -v fmt=json -v now=x -v now_epoch=4102444900 -f "$RENDER")"
+  for i in 0 1 2 3; do
+    t=$(printf '0\n951782400\n1709164800\n4102444800\n' | sed -n "$((i + 1))p")
+    [ "$(jraw "$out" "sessions.$i.result.finished_at")" = "$(date -u -r "$t" +%Y-%m-%dT%H:%M:%SZ)" ]
+  done
+}
+
+@test "an unknown tty is null in JSON, not /dev/-" {
+  out="$(printf 'F\t999700\t5\t0\t-\t-\t-\tmake\n' | awk -F'\t' -v fmt=json -v now=x -v now_epoch=1000000 -f "$RENDER")"
+  [ "$(jraw "$out" sessions.0.terminal.tty)" = null ]
+  [ "$(jraw "$out" sessions.0.terminal.app)" = null ]
+  [ "$(jraw "$out" sessions.0.project)" = null ]
+}

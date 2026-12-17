@@ -25,3 +25,6 @@ n@REPOS@/scratch
 p721
 fcwd
 n@REPOS@/scratch
+p710
+fcwd
+n@REPOS@/scratch

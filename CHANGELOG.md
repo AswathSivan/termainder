@@ -8,9 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **`termainder port <number>`** says which process holds a TCP port, what started it, where it runs and its project, including processes that are not in a terminal. Exit code 0 when in use, 1 when free, 2 for bad input; `--json` for tools. If nothing of yours holds the port but something accepts connections, it says so instead of reporting the port free.
+- **Finished commands in `termainder status`.** The zsh plugin keeps a short private history (the last 50 entries or 24 hours) of commands that ran long enough to matter, with exit code and duration. Only the row title is stored, never the full command line, and it is redacted first. The folder is `0700` and the file `0600`. `TERMAINDER_HISTORY=0` turns it off, `termainder history clear` empties it, and `termainder doctor` reports it.
+- Best-effort **redaction** of secret-looking parts of a command line (see `docs/REDACTION.md`).
 - A **config file**, `~/.config/termainder/config`, for every setting. Environment variables still win. It is read as data and never run, only known keys with valid values apply, and a file that others can write is ignored. A running shell picks up edits without a new tab, and `termainder doctor` shows which file is used or why it is ignored.
 - `TERMAINDER_WORKERS` and `TERMAINDER_AGENTS` add names to what `termainder status` recognises. `TERMAINDER_REMIND_MINUTES` is reserved for the app.
-- `termainder status` and `termainder status --json`: everything running in every terminal on this Mac, grouped as agents, servers and workers, running commands and idle terminals, with uptime, CPU, memory, listening ports, working folder, project and terminal app. The title never shows a flag or a value.
+- `termainder status` and `termainder status --json`: everything running in every terminal on this Mac, grouped as agents, servers and workers, running commands and idle terminals, with uptime, CPU, memory, listening ports, working folder, project and terminal app. The title stops at the first flag, assignment, credential or URL, so a flag's value never appears in it.
 
 ## [0.1.0] - 2026-12-16
 

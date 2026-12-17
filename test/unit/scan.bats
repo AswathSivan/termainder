@@ -217,3 +217,46 @@ C	632	/code/web" ]
   # a background job with no such pattern is left out
   [ -z "$(printf '%s\n' "$line" | awk -f "$AWK")" ]
 }
+
+# --- port mode: who holds a port ---------------------------------------------------
+# Columns: 1 pid, 2 title, 3 tty, 4 app, 5 elapsed, 6 cpu, 7 mem_mb, 8 leader pid, 9 leader title
+
+port_rows() { { scan_tag_ps < "$FIX/ps.txt"; scan_tag_ports < "$FIX/lsof_ports.txt"; } | awk -v port="$1" -f "$AWK"; }
+
+@test "port mode: a holder inside a terminal is reported with the command that started it" {
+  [ "$(port_rows 3000)" = "$(printf '633\tnode next dev\tttys003\tTerminal\t83719\t11.8\t469\t632\tnpm run dev')" ]
+}
+
+@test "port mode: a holder that started itself has no separate starter" {
+  [ "$(port_rows 8000)" = "$(printf '672\tpython3\tttys007\tTerminal\t3540\t0.1\t16\t-\t-')" ]
+}
+
+@test "port mode: a holder that is not in a terminal is found too, named by its program" {
+  [ "$(port_rows 49549)" = "$(printf '710\tCode Helper (Plugin)\t-\t-\t435600\t0.5\t78\t-\t-')" ]
+}
+
+@test "port mode: an agent's own port is reported (status hides it, the lookup tells the truth)" {
+  [ "$(port_rows 59846 | awk -F'\t' '{print $1 "|" $2 "|" $3}')" = "612|claude|ttys001" ]
+}
+
+@test "port mode: a port nobody holds, or whose holder is unknown, gives nothing" {
+  [ -z "$(port_rows 5555)" ]
+  [ -z "$(port_rows 1234)" ]
+}
+
+@test "port mode: a port number matches exactly, never as part of a longer one" {
+  [ -z "$(port_rows 300)" ]
+  [ -z "$(port_rows 3)" ]
+  [ -z "$(port_rows 000)" ]
+  [ -z "$(port_rows 80)" ]
+  [ -n "$(port_rows 3000)" ]
+}
+
+@test "port mode: several processes can share a port" {
+  out="$(printf 'P 11 1 11 11 ttys1 S+ 00:10 0.0 1000 nginx worker\nP 12 1 12 12 ttys1 S 00:10 0.0 1000 nginx worker\nL 11 8080\nL 12 8080\n' | awk -v port=8080 -f "$AWK" | awk -F'\t' '{print $1}' | tr '\n' ' ')"
+  [ "$out" = "11 12 " ]
+}
+
+@test "port mode: a bad port value matches nothing" {
+  [ -z "$(port_rows abc)" ]
+}

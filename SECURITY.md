@@ -15,3 +15,12 @@ You can expect an acknowledgement within a week. Once the issue is fixed, it wil
 ## What matters most here
 
 termainder passes text it does not control (command lines, Claude Code messages) to `osascript` and other tools. The rule is that such text is only ever passed as an argument and is never interpolated into AppleScript or a shell string. A way to break that rule is the kind of report we most want.
+
+## What termainder keeps on your Mac
+
+- **A short history of finished commands.** For a command that ran long enough to matter, termainder stores the finish time, duration, exit code, terminal, project, and a **title**: the program plus up to two plain words. The title stops at the first flag, assignment, credential or URL, so the value of a flag is never in it. The full command line is **not** stored.
+- **Redaction, and its limit.** The title is passed through [redaction](docs/REDACTION.md) before it is written. Redaction is best effort. It cannot catch a secret typed as a bare word right after the program (`mycli login hunter2`): that word is one of the title's two plain words, so it **would be stored** and shown by `termainder status`. Keeping only the title limits the exposure but does not remove it. If you type secrets that way, set `TERMAINDER_HISTORY=0`.
+- **Private and local.** The history lives in `~/Library/Application Support/termainder/` (folder mode `0700`, file mode `0600`). termainder makes no network calls and has no telemetry.
+- **Short-lived.** The last 50 entries, nothing older than 24 hours, and the file is trimmed to stay small.
+- **Your control.** `TERMAINDER_HISTORY=0` stops recording, `termainder history clear` deletes it, and `termainder doctor` warns if the folder can be read by other users.
+- **Config file.** termainder reads its config file as data and never runs it, and ignores a file that other users can write.

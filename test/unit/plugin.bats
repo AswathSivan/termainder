@@ -3,6 +3,7 @@
 
 setup() {
   export TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/no-config"  # never read a real config file
+  export TERMAINDER_STATE_DIR="$BATS_TEST_TMPDIR/state"  # never touch the real history
   export TERMAINDER_SOUND_DIR="$BATS_TEST_TMPDIR/sounds"  # never read the real ~/Library/Sounds
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   PLUGIN="$ROOT/plugin/termainder.plugin.zsh"
@@ -176,4 +177,44 @@ run_hooks() {
   printf 'TERMAINDER_THRESHOLD=77\n' > "$TERMAINDER_CONFIG"; chmod 600 "$TERMAINDER_CONFIG"
   run zsh -f -c 'source "$1"; echo "$TERMAINDER_THRESHOLD"' _ "$PLUGIN"
   [ "$output" = 77 ]
+}
+
+# --- the session store ---------------------------------------------------------------
+
+@test "a command long enough to matter is recorded in the history" {
+  TERMAINDER_THRESHOLD=0 run_hooks 0 "make build --jobs 4"
+  [ "$(awk -F'\t' '{print $3 "|" $7}' "$TERMAINDER_STATE_DIR/history")" = "0|make build" ]
+}
+
+@test "the exit code of a failed command is recorded" {
+  TERMAINDER_THRESHOLD=0 run_hooks 3 "make build"
+  [ "$(awk -F'\t' '{print $3}' "$TERMAINDER_STATE_DIR/history")" = 3 ]
+}
+
+@test "a command under the threshold is not recorded" {
+  run_hooks 0 "make build"
+  [ ! -e "$TERMAINDER_STATE_DIR/history" ]
+}
+
+@test "an ignored program is not recorded" {
+  TERMAINDER_THRESHOLD=0 run_hooks 0 "vim notes.txt"
+  [ ! -e "$TERMAINDER_STATE_DIR/history" ]
+}
+
+@test "a command is recorded even when no notification is sent because you are looking at it" {
+  STUB_BUNDLE=com.mitchellh.ghostty TERMAINDER_FOCUS=app TERMAINDER_THRESHOLD=0 run_hooks 0 "make build"
+  [ ! -e "$CALLS" ]
+  [ -e "$TERMAINDER_STATE_DIR/history" ]
+}
+
+@test "TERMAINDER_HISTORY=0 stops recording but not notifying" {
+  TERMAINDER_HISTORY=0 TERMAINDER_THRESHOLD=0 run_hooks 0 "make build"
+  [ ! -e "$TERMAINDER_STATE_DIR/history" ]
+  [ -e "$CALLS" ]
+}
+
+@test "secrets on the command line never reach the history" {
+  TERMAINDER_THRESHOLD=0 run_hooks 0 'deploy --token abc123SECRET https://u:pw9@host'
+  ! grep -q 'abc123SECRET' "$TERMAINDER_STATE_DIR/history"
+  ! grep -q 'pw9' "$TERMAINDER_STATE_DIR/history"
 }

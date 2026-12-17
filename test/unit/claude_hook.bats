@@ -2,6 +2,7 @@
 
 setup() {
   export TERMAINDER_CONFIG="$BATS_TEST_TMPDIR/no-config"  # never read a real config file
+  export TERMAINDER_STATE_DIR="$BATS_TEST_TMPDIR/state"  # never touch the real history
   export TERMAINDER_SOUND_DIR="$BATS_TEST_TMPDIR/sounds"  # never read the real ~/Library/Sounds
   ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOOK="$ROOT/integrations/claude-code/termainder-hook"

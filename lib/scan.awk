@@ -71,6 +71,32 @@ function app_of(pid,   p, d, c, i) {
 
 function is_worker(cmd,   i) { for (i = 1; i <= NW; i++) if (index(cmd, WPAT[i])) return 1; return 0 }
 
+# the name of a program that is not in a terminal: its path without arguments, then the last part
+function procname(cmd,   i, c) {
+  c = cmd; i = index(c, " -")
+  if (i) c = substr(c, 1, i - 1)
+  return substr(base(c), 1, 48)
+}
+
+function holds(p, prt,   n, a, i) { n = split(PORTS[p], a, " "); for (i = 1; i <= n; i++) if (a[i] == prt) return 1; return 0 }
+
+# -v port=N: who listens on that port, instead of the usual rows. Any process counts, in a
+# terminal or not. Output: pid title tty app elapsed cpu mem_mb starter_pid starter_title
+function port_report(   i, p, t, tty, app, ld, ldt) {
+  for (i = 1; i <= NP; i++) {
+    p = PIDS[i]
+    if (!holds(p, port)) continue
+    tty = TTY[p]; app = ""; ld = ""; ldt = ""
+    if (tty == "??") { t = procname(CMD[p]); tty = "" }
+    else {
+      t = title(CMD[p]); app = app_of(p); ld = PG[p]
+      if (ld == p || !(ld in CMD) || TTY[ld] != TTY[p]) ld = ""
+      else ldt = title(CMD[ld])
+    }
+    printf "%s\t%s\t%s\t%s\t%d\t%.1f\t%d\t%s\t%s\n", p, t, dash(tty), dash(app), secs(ET[p]), CPU[p], int(RSS[p] / 1024 + 0.5), dash(ld), dash(ldt)
+  }
+}
+
 function emit(rank, group, kind, tty, pid, ttl, app, el, cpu, mem, ports, agent) {
   printf "%d\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%.1f\t%d\t%s\t%s\n", rank, group, dash(kind), tty, pid, ttl, app, el, cpu, int(mem / 1024 + 0.5), dash(ports), dash(agent)
 }
@@ -109,6 +135,7 @@ $1 == "L" {
 }
 
 END {
+  if (port != "") { port_report(); exit }
   # group the terminal-attached processes by (tty, process group)
   for (i = 1; i <= NP; i++) {
     p = PIDS[i]

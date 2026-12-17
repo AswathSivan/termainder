@@ -221,3 +221,13 @@ write() { printf '%s\n' "$@" > "$CFG"; chmod 600 "$CFG"; }
   config_refresh
   [ -z "${TERMAINDER_THRESHOLD+set}" ]
 }
+
+@test "TERMAINDER_HISTORY accepts 0 and 1 only" {
+  write 'TERMAINDER_HISTORY=0'
+  config_load
+  [ "$TERMAINDER_HISTORY" = 0 ]
+  unset TERMAINDER_HISTORY
+  write 'TERMAINDER_HISTORY=2'
+  config_load
+  [ -z "${TERMAINDER_HISTORY+set}" ]
+}

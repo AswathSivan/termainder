@@ -6,6 +6,9 @@ source "$_termainder_root/lib/decision.zsh"
 source "$_termainder_root/lib/focus.zsh"
 source "$_termainder_root/lib/notify.zsh"
 source "$_termainder_root/lib/config.zsh"
+source "$_termainder_root/lib/scan.zsh"
+source "$_termainder_root/lib/redact.zsh"
+source "$_termainder_root/lib/history.zsh"
 
 zmodload zsh/datetime
 zmodload -F zsh/stat b:zstat 2>/dev/null   # for config_refresh: a stat with no extra process
@@ -22,12 +25,13 @@ _termainder_precmd() {
   [[ -n "$_termainder_start" ]] || return 0
   config_refresh   # pick up an edited config file
   local cmd="$_termainder_cmd" duration=$(( EPOCHSECONDS - _termainder_start ))
-  local event=done; [[ "$code" == 0 ]] || event=fail
+  local event=done finished=$EPOCHSECONDS; [[ "$code" == 0 ]] || event=fail
   unset _termainder_start _termainder_cmd
 
   # Cheap checks first; asking macOS for focus is slow.
   should_notify "$duration" "$code" "$cmd" 0 || return 0
   {
+    history_record "$_termainder_root/lib" "$finished" "$duration" "$code" "$cmd"   # before the focus check: you may be looking at it
     should_notify "$duration" "$code" "$cmd" "$(focus_flag "${TTY:-}")" || exit 0
     send_notification "$(format_title "$code")" "$(format_body "$(display_command "$cmd")" "$duration" "$code")" "$(sound_for "$event")"
   } >/dev/null 2>&1 &!
