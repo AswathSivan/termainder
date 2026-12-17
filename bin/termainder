@@ -130,6 +130,21 @@ stop_cmd() {
   stop_run "$root/lib" "$pid" "$force" "$yes"
 }
 
+# setup: set termainder up (zsh line, Claude Code hooks, sounds), with a preview and backups.
+setup_cmd() {
+  local yes=0 dry=0 arg usage="usage: termainder setup [--yes] [--dry-run]"
+  for arg in "$@"; do
+    case "$arg" in
+      --yes) yes=1 ;;
+      --dry-run) dry=1 ;;
+      *) echo "$usage" >&2; exit 2 ;;
+    esac
+  done
+  # shellcheck source=lib/setup.zsh
+  source "$root/lib/setup.zsh"
+  setup_run "$root" "$yes" "$dry"
+}
+
 usage_notify() {
   echo "usage: termainder notify [--event done|fail|attention] [--title TITLE] [--always] [--] MESSAGE..." >&2
   exit 2
@@ -218,6 +233,10 @@ case "${1:-}" in
   stop)
     shift
     stop_cmd "$@"
+    ;;
+  setup)
+    shift
+    setup_cmd "$@"
     ;;
   init)
     # What the line in .zshrc runs: load the plugin from wherever termainder is installed now.

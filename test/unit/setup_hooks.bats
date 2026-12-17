@@ -91,3 +91,9 @@ json_get() {
   [ "$status" -eq 0 ]
   [ "$(json_get "$output" "x.model")" = opus ]
 }
+
+@test "normalizing only re-indents: the content is the same" {
+  run hooks_normalize '{"model":"opus","hooks":{"Stop":[]}}'
+  [ "$status" -eq 0 ]
+  [ "$output" = $'{\n  "model": "opus",\n  "hooks": {\n    "Stop": []\n  }\n}' ]
+}

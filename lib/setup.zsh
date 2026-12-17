@@ -71,3 +71,82 @@ backup_prune() {
     | while IFS= read -r name; do [[ -d "$root/$name" ]] && rm -rf "${root:?}/$name"; done
   return 0
 }
+
+# hooks_normalize <settings.json text>: the same content, re-indented. Fails like hooks_merge on bad
+# text. Setup compares against this to tell "already set up" from "needs a change" regardless of formatting.
+hooks_normalize() {
+  osascript -l JavaScript "${TERMAINDER_LIB:-${BASH_SOURCE[0]%/*}}/setup_hooks.js" normalize "$1"
+}
+
+# stable_root <install folder>: the folder to write into config files. A Homebrew install lives in a
+# versioned Cellar folder that an upgrade replaces, so use the permanent opt link beside it instead.
+stable_root() {
+  if [[ "$1" == */Cellar/termainder/* ]]; then printf '%s/opt/termainder\n' "${1%%/Cellar/*}"; else printf '%s\n' "$1"; fi
+}
+
+# _setup_diff <label> <old text> <new text>: show a change as a unified diff.
+_setup_diff() {
+  local old new
+  if [[ -n "$2" ]]; then old="$(printf '%s\n' "$2")"; else old=""; fi
+  new="$(printf '%s\n' "$3")"
+  diff -u -L "$1 (now)" -L "$1 (after setup)" <(printf '%s' "${old:+$old$'\n'}") <(printf '%s\n' "$new") || true
+}
+
+# setup_run <install folder> <yes: 0|1> <dry run: 0|1>: show what setup would change, ask, back up, apply.
+setup_run() {
+  local root="$1" yes="$2" dry="$3"
+  local zshrc="${ZDOTDIR:-$HOME}/.zshrc" settings="$HOME/.claude/settings.json"
+  local sounds="${TERMAINDER_SOUND_DIR:-$HOME/Library/Sounds}"
+  local hook zold="" sold="" znew snew sbase f answer backup_dir
+  local -a sound_todo=() to_backup=()
+  hook="$(stable_root "$root")/integrations/claude-code/termainder-hook"
+
+  [[ -f "$zshrc" ]] && zold="$(cat "$zshrc")"
+  [[ -f "$settings" ]] && sold="$(cat "$settings")"
+  znew="$(zshrc_add "$zold")"
+  if ! sbase="$(hooks_normalize "$sold" 2>&1)" || ! snew="$(hooks_merge "$sold" "$hook" 2>&1)"; then
+    echo "termainder: $settings cannot be read as settings JSON, so nothing was changed." >&2
+    echo "  ${sbase:-$snew}" >&2
+    echo "  Fix or move that file, then run 'termainder setup' again." >&2
+    return 1
+  fi
+  [[ -n "$sold" ]] || sbase=""
+  for f in "$root"/assets/sounds/termainder-*.aiff; do
+    cmp -s "$f" "$sounds/${f##*/}" 2>/dev/null || sound_todo+=("$f")
+  done
+
+  local zchange=0 schange=0
+  [[ "$znew" != "$zold" ]] && zchange=1
+  [[ "$snew" != "$sbase" ]] && schange=1
+  if (( ! zchange && ! schange && ${#sound_todo[@]} == 0 )); then
+    echo "termainder: already set up. Nothing to change."
+    return 0
+  fi
+
+  echo "termainder setup will make these changes:"
+  if (( zchange )); then echo; echo "1. Load termainder in new terminals ($zshrc)"; _setup_diff "$zshrc" "$zold" "$znew"; to_backup+=("$zshrc"); fi
+  if (( schange )); then echo; echo "2. Claude Code hooks ($settings)"; _setup_diff "$settings" "$sbase" "$snew"; to_backup+=("$settings"); fi
+  if (( ${#sound_todo[@]} )); then echo; echo "3. Copy ${#sound_todo[@]} sound file(s) to $sounds"; fi
+  echo
+
+  if (( dry )); then echo "Dry run. Nothing was changed."; return 0; fi
+  if [[ "$yes" != 1 ]]; then
+    if [[ ! -t 0 ]]; then
+      echo "termainder: nobody to ask. Run it from a terminal, or add --yes to confirm in advance." >&2; return 1
+    fi
+    printf 'Make these changes? [y/N] ' >&2
+    read -r answer || answer=n
+    [[ "$answer" == y || "$answer" == Y || "$answer" == yes ]] || { echo "Nothing was changed."; return 0; }
+  fi
+
+  if (( ${#to_backup[@]} )); then
+    backup_dir="$(backup_make "$(history_dir)/backups" "$(date +%Y%m%d-%H%M%S)" "${to_backup[@]}")" || { echo "termainder: could not make a backup, so nothing was changed." >&2; return 1; }
+    [[ -z "$backup_dir" ]] || echo "Backed up the originals to $backup_dir"
+  fi
+  # Written through the path, not replaced, so a symlinked file stays a symlink.
+  if (( zchange )); then mkdir -p "${zshrc%/*}" && printf '%s\n' "$znew" > "$zshrc"; fi
+  if (( schange )); then mkdir -p "${settings%/*}" && printf '%s\n' "$snew" > "$settings"; fi
+  if (( ${#sound_todo[@]} )); then mkdir -p "$sounds" && cp "${sound_todo[@]}" "$sounds/"; fi
+  backup_prune "$(history_dir)/backups" 5
+  echo "Done. Open a new terminal tab to load it."
+}
