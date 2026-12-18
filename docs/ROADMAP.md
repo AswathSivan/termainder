@@ -11,13 +11,41 @@ Every phase is built test-first (red, green, refactor); see [CLAUDE.md](../CLAUD
 | 0 | | Notifier core | Done. A notification when a zsh command or Claude Code response finishes and you are away. | done |
 | 1 | v0.1.0 | Reliable notifier | Our own sounds, safer banners, the logo, complete docs, a first public release. | done (released 2026-12-16) |
 | 2 | v0.2.0 | See everything | The engine: finds everything running in every terminal, with `termainder status` and a safe `stop`. No window yet. | done (2026-12-17) |
-| 3 | v0.3 | Easy install | `brew install termainder` and one `termainder setup` command, with an undo. Includes ready-made integrations for other coding agents (Codex, Gemini CLI, Copilot CLI, Aider). | 2 to 3 weeks |
+| 3 | v0.3 | Easy install | `brew install termainder` and one `termainder setup` command, with an undo. Includes ready-made integrations for other coding agents (Codex, Gemini CLI, Copilot CLI, Aider). | in progress (see [Where we are now](#where-we-are-now)) |
 | 4 | v0.4 | The app | The menu bar window: live list, Stop, Jump to the tab, settings. | 4 to 8 weeks |
 | 5 | v0.5 | More of the Mac | bash and fish, tmux and ssh, more terminals, Docker. | open ended |
 
 The sizes are rough guesses for part-time work. They will change as we learn. Phase 4 is the biggest and least certain.
 
 **Why this order:** each phase works on its own and can be released. Phase 2 is the engine the app needs, so the app in Phase 4 is only a window onto something already tested. Phase 3 comes before the app so there is already an easy way to install it.
+
+## Where we are now
+
+*As of 2026-12-18. Phase 3 is in progress. All work is committed; the tests (512) and lint pass.*
+
+**Works and is tested (stubbed macOS tools):** `termainder setup` (zsh line, Claude Code hooks, sounds, test banner, diff and backup), `setup --undo`, `setup --watch` (LaunchAgent), `init zsh`, a bigger `doctor`, `install.sh` as a thin wrapper, and the Homebrew formula generator.
+
+**Not yet checked on a real Mac:**
+- the `setup --watch` LaunchAgent actually loading in launchd
+- a real `brew install` (no tap or tagged release exists yet)
+- the Claude Code hooks firing after `setup` wrote them
+- the whole flow on a clean account
+
+**Waiting on you (git and GitHub steps):**
+1. Tag and release `v0.2.0` (only `v0.1.0` is tagged so far).
+2. Create the `AswathSivan/homebrew-termainder` repository and publish the formula, following `packaging/homebrew/README.md`. Run `brew audit --strict --new` first.
+3. Live-check `setup --watch` and `brew install`.
+4. Phase 1 leftovers: the trademark search, and uploading `assets/social-preview.png` in the repo settings.
+
+**Next to build:**
+1. Agent integrations (Aider, Codex CLI, Gemini CLI, Copilot CLI), one at a time, test first from each tool's official documentation, verified only after a live run.
+2. `setup` offering each integration.
+3. The clean-Mac test, then release v0.3.0.
+
+**Known rough edges (decided to leave for now):**
+- `stop --force` ends in exit 143 or 137, which can still raise a "Failed" banner for something you asked for.
+- `status` shows a Ctrl-C'd command as `failed ... exit 130`; it could read `stopped`.
+- `setup --undo` can leave `~/.claude/settings.json` as `{}` when only termainder's hooks were in it.
 
 ## How it will work (the idea in plain words)
 
