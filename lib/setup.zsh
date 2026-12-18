@@ -127,9 +127,17 @@ hooks_list() {
 }
 
 # stable_root <install folder>: the folder to write into config files. A Homebrew install lives in a
-# versioned Cellar folder that an upgrade replaces, so use the permanent opt link beside it instead.
+# versioned Cellar folder that an upgrade replaces, so use the permanent opt link beside it instead,
+# keeping any folder inside the keg (libexec).
 stable_root() {
-  if [[ "$1" == */Cellar/termainder/* ]]; then printf '%s/opt/termainder\n' "${1%%/Cellar/*}"; else printf '%s\n' "$1"; fi
+  local rest
+  if [[ "$1" == */Cellar/termainder/* ]]; then
+    rest="${1#*/Cellar/termainder/}"
+    if [[ "$rest" == */* ]]; then rest="/${rest#*/}"; else rest=""; fi
+    printf '%s/opt/termainder%s\n' "${1%%/Cellar/*}" "$rest"
+  else
+    printf '%s\n' "$1"
+  fi
 }
 
 # _setup_diff <label> <old text> <new text>: show a change as a unified diff.

@@ -46,6 +46,13 @@ json_get() {
   [ "$(stable_root /Users/me/code/termainder)" = /Users/me/code/termainder ]
 }
 
+@test "a Homebrew install that keeps its files in libexec keeps that folder in the stable path" {
+  # shellcheck source=lib/setup.zsh
+  source "$ROOT/lib/setup.zsh"
+  [ "$(stable_root /opt/homebrew/Cellar/termainder/0.3.0/libexec)" = /opt/homebrew/opt/termainder/libexec ]
+  [ "$(stable_root /usr/local/Cellar/termainder/1.2.3/libexec)" = /usr/local/opt/termainder/libexec ]
+}
+
 @test "--dry-run shows what would change and changes nothing" {
   run "$TERMAINDER" setup --dry-run
   [ "$status" -eq 0 ]

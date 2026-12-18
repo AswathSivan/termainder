@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Print the Homebrew formula for one release of termainder.
+# Usage: make-formula <version> <sha256 of the release tarball>
+# The checksum comes from the tag's tarball, after you have pushed the tag:
+#   curl -fsSL https://github.com/AswathSivan/termainder/archive/refs/tags/v<version>.tar.gz | shasum -a 256
+set -euo pipefail
+
+usage="usage: make-formula <version, like 0.2.0> <sha256, 64 hex characters>"
+[[ $# -eq 2 && "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$2" =~ ^[0-9a-f]{64}$ ]] || { echo "$usage" >&2; exit 2; }
+version="$1" sha="$2"
+
+cat <<RUBY
+class Termainder < Formula
+  desc "Notifies you when a terminal command or coding agent finishes, if you are not looking"
+  homepage "https://github.com/AswathSivan/termainder"
+  url "https://github.com/AswathSivan/termainder/archive/refs/tags/v${version}.tar.gz"
+  sha256 "${sha}"
+  license "MIT"
+
+  depends_on :macos
+
+  # Everything stays in libexec: Homebrew would link a lib/ folder in the keg into its own lib/.
+  def install
+    libexec.install "bin", "lib", "plugin", "integrations"
+    (libexec/"assets").install "assets/sounds"
+    bin.install_symlink libexec/"bin/termainder"
+  end
+
+  def caveats
+    <<~EOS
+      Finish the setup with:
+        termainder setup
+      It shows each change first and keeps a backup. To take it all out again:
+        termainder setup --undo
+    EOS
+  end
+
+  test do
+    assert_match "termainder #{version}", shell_output("#{bin}/termainder --version")
+    assert_match "plugin/termainder.plugin.zsh", shell_output("#{bin}/termainder init zsh")
+  end
+end
+RUBY

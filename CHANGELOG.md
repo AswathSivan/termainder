@@ -14,6 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **`termainder setup --watch`** also starts `termainder watch` at login, through a LaunchAgent that restarts it if it crashes. It is opt-in. `setup --undo` stops and removes it, and `doctor` reports whether it is running.
 
+- **Homebrew packaging** (not published yet): `packaging/homebrew/make-formula <version> <sha256>` prints the formula for a release, and `packaging/homebrew/README.md` explains how to publish the tap.
+
 ### Changed
 
 - `termainder doctor` now also checks the setup: the command on `PATH`, the `.zshrc` line (and an older `install.sh` line), the Claude Code hooks (all three events, and that the file they call exists) the sounds and the `watch` LaunchAgent. Each problem is a `warning` with the fix. They do not change the exit code, because the hooks are optional.
